@@ -6,8 +6,22 @@ import template from '../sdk/template/plugin.ts'
 import { invoke } from '../sdk/testkit.ts'
 import { existsSync } from 'node:fs'
 
+test('签名之前检查发布次序、兼容范围及依赖撤销', async()=>{
+  const current=unpackIndex(json('registry/index.json'))
+  const now=Date.parse(current.issuedAt)
+  const media=(await compile('bili-media')).ref
+  const bili=(await compile('bili')).ref
+  const previous={...current,packages:current.packages.filter(p=>!p.id.startsWith('bili')),presets:{},revoked:[]}
+  const next={...previous,sequence:previous.sequence+1,packages:[...previous.packages,media,bili]}
+  assert.doesNotThrow(()=>validate(next,previous,now))
+  assert.throws(()=>validate({...next,packages:[...previous.packages,bili]},previous,now),/依赖/)
+  assert.throws(()=>validate({...next,packages:[...previous.packages,bili,media]},previous,now),/依赖/)
+  assert.throws(()=>validate({...next,revoked:[media.sha256]},previous,now),/依赖/)
+  assert.throws(()=>validate({...next,packages:[...previous.packages,media,{...bili,dependencies:{'bili-media':'^2.0.0'}}]},previous,now),/依赖/)
+})
+
 test('SDK、模板和插件均可脱离宿主构建，产物可重现',async()=>{
-  assert.equal(sdkCheck(),'1.0.0')
+  assert.equal(sdkCheck(),'1.1.0')
   assert.deepEqual((await invoke(template,'root')).data,{greeting:'hello owner'})
   for (const name of manifests().keys()) {
     const a = await compile(name), b = await compile(name)

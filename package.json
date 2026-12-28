@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "build": "node scripts/build.mjs",
+    "pack:local": "node scripts/pack-local.mjs",
     "prepare:index": "node scripts/registry.mjs prepare",
     "verify": "node scripts/registry.mjs verify"
   },

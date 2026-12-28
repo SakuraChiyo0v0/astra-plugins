@@ -4,13 +4,14 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { json, repo, id, version, range, requires, release, writePackage, digest, output } from './build.mjs'
+import semver from 'semver'
+import { json, repo, id, version, range, requires, release, writePackage, digest, output, capabilities } from './build.mjs'
 
 const sha = z.string().regex(/^[a-f0-9]{64}$/)
 const ref = release.extend({
   id, version, sha256:sha, bytes:z.number().int().min(1).max(6291456),
   commandsSha256:sha, url:z.string().max(400), requires,
-  dependencies:z.record(id,range), capabilities:z.array(z.literal('http')).max(1),
+  dependencies:z.record(id,range), capabilities,
 }).strict()
 const schema = z.object({
   repository:z.literal(repo), channel:z.literal('preview'), sequence:z.number().int().positive().max(2147483647),
@@ -35,8 +36,18 @@ export function validate(raw, old, now=Date.now()) {
     if (p.url!==url) throw new Error('产物来源错误')
   }
   if (doc.revoked.some(h=>!doc.packages.some(p=>p.sha256===h))) throw new Error('未知撤销目标')
-  const active = doc.packages.filter(p=>!doc.revoked.includes(p.sha256))
-  for (const n of Object.values(doc.presets).flat()) if (!active.some(p=>p.id===n)) throw new Error('预设中存在不可用插件')
+  // 新包只能依赖更早发布且未撤销的兼容版本。旧包的应急撤销仍可独立生效。
+  const seen = new Map()
+  for(const [i,pkg] of doc.packages.entries()){
+    if(doc.revoked.includes(pkg.sha256)) continue
+    const supported=pkg.platforms.filter(platform=>Object.entries(pkg.dependencies).every(([id,range])=>
+      seen.get(id)?.some(p=>p.platforms.includes(platform) && semver.satisfies(p.version,range))))
+    if(supported.length!==pkg.platforms.length && i>=(old?.packages.length ?? doc.packages.length-1))
+      throw new Error('未先发布各平台可用的依赖：'+pkg.id)
+    if(!seen.has(pkg.id))seen.set(pkg.id,[])
+    if(supported.length)seen.get(pkg.id).push({version:pkg.version,platforms:supported})
+  }
+  for (const n of Object.values(doc.presets).flat()) if (!seen.get(n)?.length) throw new Error('预设中存在不可用插件')
   return doc
 }
 export function unpackIndex(envelope) {

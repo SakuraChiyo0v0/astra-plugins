@@ -1,8 +1,9 @@
 {
-  "index.ts": "4905ef34d8419a29f86cb138b44b9d50986fce6275cdc9540456bd1b22680cd4",
+  "index.ts": "dcdfdb2b075bc52f5e5b93ab36cecd286ef66d138daca6f1add8d8b43a1c9164",
+  "services.ts": "5a41e310a18196619b9a5217e699d8a89136e6712ecf284b6254aa4e4a6520e2",
   "testkit.ts": "32e6a1db37e4610a10dd4646eb2d547524e55aa017e8e19c3de8f952651ac926",
-  "package.json": "65a98411131f9ffe2bb857adedeb4f6ea0b36cc7a809ecf7d31059ba333cf788",
-  "CHANGELOG.md": "ee6ae9766e0574e1c8bf8ec11f17028459a8a334a4d99a4ca27756f4bd65ace3",
+  "package.json": "6fd95690fa81949b77e11c2c1cc89856262e04771c636ed3a1ffc2ad3665e660",
+  "CHANGELOG.md": "5bd400515133ce507997801fc4f1ef7c2d7e26f7122fb2c53739fae2fba65da5",
   "template/plugin.ts": "1bcf8b185537ccaa88e65d7d64ef99eac0cea2d4feec3a8f1f8c7bf345f168ad",
   "template/plugin.json": "a29ec674d657b5e37d70d3dee3b099e9d5b3024c610a00976ca09913718dd966"
 }

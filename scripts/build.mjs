@@ -18,9 +18,12 @@ export const version = z.string().regex(/^\d+\.\d+\.\d+$/).refine(v => semver.va
 export const range = z.string().min(1).max(128).refine(v => !!v.trim() && semver.validRange(v) !== null)
 export const requires = z.object({astra:range,node:range}).strict()
 export const release = z.object({sdk:range,platforms:z.array(z.enum(['linux','win32','darwin'])).nonempty()}).strict()
+export const capabilities = z.array(z.enum(['http','session','config','media','storage','jobs','notify']))
+  .max(7).refine(v => new Set(v).size === v.length)
 const manifest = z.object({
   schemaVersion:z.literal(1), kind:z.literal('native'), apiVersion:z.literal(1), id, version, requires,
-  capabilities:z.array(z.literal('http')).max(1), dependencies:z.record(id,range), hooks:z.tuple([]),
+  capabilities, dependencies:z.record(id,range), hooks:z.array(z.literal('worker')).max(1),
+  exports:z.array(z.string().regex(/^[a-z][A-Za-z0-9_]{0,63}$/)).nonempty().max(32).optional(),
   entry:z.literal('dist/index.mjs'), commands:z.literal('commands.json'),
 }).strict()
 
@@ -78,7 +81,8 @@ export async function compile(name) {
     const rel = relative(resolve(dir),resolve(f))
     if (f !== 'sdk/index.ts' && (rel.startsWith('..'+sep) || resolve(dir,rel) !== resolve(f))) throw new Error('插件依赖越界：'+f)
   }
-  if (Object.values(bundle.metafile.outputs).some(o=>o.imports.length)) throw new Error('运行时不能依赖其它模块')
+  const builtins = new Set(['node:async_hooks','node:path','node:crypto','node:stream','node:stream/promises','node:timers/promises'])
+  if (Object.values(bundle.metafile.outputs).some(o=>o.imports.some(i=>!builtins.has(i.path)))) throw new Error('运行时不能依赖未批准的模块')
   const source = Buffer.from(bundle.outputFiles[0].contents)
   const plugin = (await import('data:text/javascript;base64,'+source.toString('base64'))).default
   const seen = new Set()
@@ -90,7 +94,13 @@ export async function compile(name) {
     seen.add(c.handler)
     return c
   })
-  if (!commands.length || commands.length>256 || Object.keys(plugin.handlers).length !== commands.length) throw new Error('错误的命令数量')
+  if ((!commands.length && !meta.exports) || commands.length>256 || Object.keys(plugin.handlers).length !== commands.length) throw new Error('错误的命令数量')
+  const names = Object.keys(plugin.library ?? {}).sort()
+  if(!meta.hooks.includes('worker') && plugin.worker!==undefined) throw new Error('未声明的任务处理器')
+  if (JSON.stringify(names)!==JSON.stringify([...(meta.exports ?? [])].sort()) ||
+    !names.every(key => typeof plugin.library[key] === 'function') ||
+    meta.hooks.includes('worker') !== (typeof plugin.worker === 'function') ||
+    meta.hooks.includes('worker') !== meta.capabilities.includes('jobs')) throw new Error('入口导出与声明不匹配')
   const description = Buffer.from(JSON.stringify(commands))
   if (source.length>4194304 || description.length>524288 || Buffer.byteLength(JSON.stringify(meta))>16384) throw new Error('文件超限')
   const stream = pack()

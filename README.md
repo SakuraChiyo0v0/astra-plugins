@@ -2,6 +2,8 @@
 
 给 Astra CLI 按需安装插件。第一个插件是 **BeatSaver**，可以按歌名找 Beat Saber 地图、浏览新图和查询地图详情。
 
+**Bilibili 现处于 P4 本地试点。** `bili` 提供 44 条命令，依赖 `bili-media` 的画质和分 P 接口。请使用 [本地构建、安装与验证指南](docs/bilibili.md) 和 P4 宿主。当前公开签名索引仍然只提供 BeatSaver。
+
 需要支持签名索引的 Astra P3 预览宿主、Node.js 24 或更高版本，以及已初始化的本机 owner 身份。旧版 Astra 即便版本号相同，也可能没有这组管理命令。先用 `astra help plugin` 确认入口。使用独立预览包时，把下文的 `astra` 换成顶层的 `node astra.mjs`。
 
 ```sh
