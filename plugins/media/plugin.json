@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "media",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "optionalDependencies": {
+    "device": "^1.0.0"
+  }
+}

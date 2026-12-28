@@ -5,5 +5,5 @@
     "resolveJsonModule": true, "allowImportingTsExtensions": true, "allowJs": true,
     "noEmit": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true
   },
-  "include": ["sdk/**/*.ts", "plugins/**/*.ts", "tests/**/*.ts"]
+  "include": ["sdk/**/*.ts", "domain-sdk/**/*.ts", "plugins/**/*.ts", "tests/**/*.ts"]
 }

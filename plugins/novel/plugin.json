@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "novel",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "novel.dir",
+      "description": "小说（EPUB）根目录（绝对路径）；环境变量 ASTRA_NOVEL_DIR 优先；留空 = <ASTRA_HOME>/novel/books",
+      "default": "",
+      "rule": "absolute"
+    },
+    {
+      "key": "novel.template",
+      "description": "EPUB 落盘模板，变量 {title} {author} {source}",
+      "default": "{title}/{title}.epub",
+      "rule": "epub"
+    },
+    {
+      "key": "novel.concurrency",
+      "description": "抓章并发 1..6",
+      "default": "3",
+      "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "audio-tags": [
+    "audioPayload",
+    "extractCoverArt",
+    "hasCoverArt",
+    "readTags",
+    "writeTags"
+  ],
+  "audit": [
+    "audited"
+  ],
+  "config": [
+    "getConfig",
+    "musicRoot",
+    "setConfig"
+  ],
+  "confirm": [
+    "bindingMatches",
+    "clearPending",
+    "consume",
+    "prepare",
+    "readPending"
+  ],
+  "db/index": [
+    "openDatabase",
+    "redact"
+  ],
+  "db/migrations": [
+    "MIGRATIONS",
+    "appliedMigrations"
+  ],
+  "db/mirror": [
+    "mirrorFile",
+    "mirrorTrack"
+  ],
+  "db/retention": [
+    "guard",
+    "holds"
+  ],
+  "doctor": [
+    "checkWritable"
+  ],
+  "domain": [
+    "defineDomain"
+  ],
+  "entry": [
+    "checkDetached",
+    "spawnDetached"
+  ],
+  "errors": [
+    "AstraError",
+    "invalidInput",
+    "toAstraError"
+  ],
+  "ffmpeg": [
+    "ffmpegPath",
+    "probe",
+    "runBinary",
+    "runFfmpeg",
+    "runFfprobe"
+  ],
+  "http": [
+    "httpJson",
+    "httpRequest",
+    "safeHost"
+  ],
+  "identity": [
+    "currentIdentity"
+  ],
+  "imagecheck": [
+    "verifyImage"
+  ],
+  "jobs": [
+    "cancelJob",
+    "createJob",
+    "getJob",
+    "listJobs",
+    "patchJob",
+    "registerJobHandler",
+    "resumeJob",
+    "runWorker",
+    "spawnWorker",
+    "statusLabel"
+  ],
+  "notify": [
+    "notify"
+  ],
+  "output": [
+    "okResult",
+    "progress"
+  ],
+  "paths": [
+    "ensureDir",
+    "homePath"
+  ],
+  "private-file": [
+    "writePrivateFile"
+  ],
+  "proxy": [
+    "proxiedRequest",
+    "proxyConfig",
+    "shouldProxy"
+  ],
+  "qr": [
+    "renderQrText",
+    "writeQrPng"
+  ],
+  "sessions": [
+    "absentView",
+    "digestOf",
+    "removeFile"
+  ],
+  "state": [
+    "all",
+    "num",
+    "numOrNull",
+    "one",
+    "recordSubscriptionRun",
+    "run",
+    "tx"
+  ],
+  "template": [
+    "renderTemplate",
+    "resolveInside",
+    "sanitizeSegment"
+  ]
+}

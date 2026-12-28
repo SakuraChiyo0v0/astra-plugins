@@ -1,0 +1,4 @@
+{
+  "sdk": "^1.2.0",
+  "platforms": ["linux", "win32", "darwin"]
+}

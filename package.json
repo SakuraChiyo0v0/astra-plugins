@@ -2,20 +2,27 @@
   "name": "astra-plugins",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "test": "node --test \"tests/*.test.ts\"",
+    "test": "node --test \"tests/*.test.ts\" \"tests/domains/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "build": "node scripts/build.mjs",
     "pack:local": "node scripts/pack-local.mjs",
     "prepare:index": "node scripts/registry.mjs prepare",
+    "prepare:stable": "node scripts/stable.mjs prepare",
+    "verify:stable": "node scripts/stable.mjs verify",
     "verify": "node scripts/registry.mjs verify"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
     "esbuild": "0.28.2",
     "semver": "7.8.6",
+    "steam-session": "1.8.0",
+    "steam-user": "5.3.0",
     "tar-stream": "3.3.0",
     "typescript": "7.0.2",
     "zod": "3.25.76"

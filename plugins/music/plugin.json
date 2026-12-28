@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "id": "music",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "music.dir",
+      "description": "音乐根目录（绝对路径）；环境变量 ASTRA_MUSIC_DIR 优先",
+      "default": "",
+      "rule": "absolute"
+    },
+    {
+      "key": "music.quality",
+      "description": "默认请求音质：128k / 320k / flac / 24bit（实际以文件实测为准）",
+      "default": "flac",
+      "choices": [
+        "128k",
+        "320k",
+        "flac",
+        "24bit"
+      ]
+    },
+    {
+      "key": "music.template",
+      "description": "落盘路径模板，变量 {artist}（逗号分隔全部）{artist_list}（分号分隔）{primary_artist}（第一位）{albumartist} {album} {title} {year} {track} {disc} {source} {ext}，支持 {track:02}",
+      "default": "{albumartist}/{album}/{track:02} {title}.{ext}"
+    },
+    {
+      "key": "music.compilation-dir",
+      "description": "合辑（专辑歌手是「群星」）的落盘目录，代替模板里的歌手一层；设成 Various Artists 可让播放器按惯例归类",
+      "default": "合辑",
+      "rule": "directoryName"
+    },
+    {
+      "key": "music.lyric",
+      "description": "歌词怎么存：embed（写进标签，带时间戳）/ embed-plain（写纯文本，不认时间戳的老播放器用）/ embed-synced（同 embed）/ lrc（另存 .lrc）/ both / none",
+      "default": "both",
+      "choices": [
+        "embed",
+        "embed-synced",
+        "embed-plain",
+        "lrc",
+        "both",
+        "none"
+      ]
+    },
+    {
+      "key": "music.wordLyric",
+      "description": "逐字歌词：auto（从酷狗取，时长对不上就跳过）/ off",
+      "default": "auto",
+      "choices": [
+        "auto",
+        "off"
+      ]
+    },
+    {
+      "key": "music.ffmpeg",
+      "description": "ffmpeg 可执行文件路径（B 站合并音视频也用它）；留空则从 PATH 查找",
+      "default": ""
+    },
+    {
+      "key": "music.concurrency",
+      "description": "批量下载并发数 1..4",
+      "default": "2",
+      "choices": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    }
+  ]
+}

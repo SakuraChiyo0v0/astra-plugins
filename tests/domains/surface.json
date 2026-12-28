@@ -1,0 +1,127 @@
+{
+  "archive": {
+    "commands": 1,
+    "hidden": 0,
+    "sha256": "41c377529a7a3511dfba893a320b22a404697c105cbaa97e19cfc4307b2acfba"
+  },
+  "booth": {
+    "commands": 4,
+    "hidden": 0,
+    "sha256": "54d9d0ef23ccc27d70178f09b40a467eaacb7ac342ed440fa3d3833fb1f8d986"
+  },
+  "cloud": {
+    "commands": 10,
+    "hidden": 0,
+    "sha256": "fc574c0bb0d212174cfc87de0918dfe00cc590895ef33cbc4d9f52575bdc094a"
+  },
+  "comic": {
+    "commands": 9,
+    "hidden": 1,
+    "sha256": "959ffe4408f9290d7c9ab3cc146ab46369e873989afb5a666beda7db3c9512ce"
+  },
+  "device": {
+    "commands": 4,
+    "hidden": 0,
+    "sha256": "25f00aae0c7f80ad3437eee4d8c590ba421cf8700da26c8954d5b6121cb49911"
+  },
+  "douyin": {
+    "commands": 15,
+    "hidden": 1,
+    "sha256": "4f31735ad0511cc11ec35f27fccd73ebacb6a3fd792ba36f69eeedce4967a71b"
+  },
+  "epic": {
+    "commands": 5,
+    "hidden": 0,
+    "sha256": "6d8951539af3f9b7ad2b1678d10c4c3b48fa5427da813b22539e1d52928e7519"
+  },
+  "github": {
+    "commands": 11,
+    "hidden": 0,
+    "sha256": "b8de70feb72563c28dbbc7dd25a01831a317b15dec79a0ee52e115f6e0c698c2"
+  },
+  "heybox": {
+    "commands": 9,
+    "hidden": 0,
+    "sha256": "9930f60bfd1a76899115485bc0ae2cef900a4414882323c7c2afd89db6d40744"
+  },
+  "hupu": {
+    "commands": 8,
+    "hidden": 0,
+    "sha256": "c2a59544d87305d7738faf7ea1378f675b55b481d9e44197dc809122b829b46c"
+  },
+  "jm": {
+    "commands": 14,
+    "hidden": 1,
+    "sha256": "7abe409468405d86e77b51194c948ba7e29b2c0c1152977552a77dde7169561b"
+  },
+  "llm": {
+    "commands": 7,
+    "hidden": 0,
+    "sha256": "62dfea6cc5f7083f53a36030381cf6a014ac9027907ab62cf984a57def653565"
+  },
+  "lol": {
+    "commands": 8,
+    "hidden": 0,
+    "sha256": "0c2b9c4dcbb433ba2938609004bac26af068ae43c42d9d8b778b58283717c9e2"
+  },
+  "mail": {
+    "commands": 7,
+    "hidden": 0,
+    "sha256": "a699c4f721ab433b54797957bef98b66aea8953fc93ca3b9cc3678ca61ff7bae"
+  },
+  "media": {
+    "commands": 8,
+    "hidden": 0,
+    "sha256": "e1c2fa43e468d729c4640794edf86db60243503b5aadc29017b8d2c4017b5485"
+  },
+  "model": {
+    "commands": 7,
+    "hidden": 0,
+    "sha256": "1bfc993ef76ec223a4dad48151c30a081cd5a95504fba9bf05e9ffce55e96c46"
+  },
+  "music": {
+    "commands": 55,
+    "hidden": 1,
+    "sha256": "9139ed807aad3b9712973a91dc2ba843190d6a96c34dd3d9db63e39711da4559"
+  },
+  "novel": {
+    "commands": 14,
+    "hidden": 1,
+    "sha256": "4bf3e7b725bccd55f36f4b1c8a809f72723624849f413e15e72ca030ce0d8580"
+  },
+  "pixiv": {
+    "commands": 14,
+    "hidden": 0,
+    "sha256": "9b18c86e60e3568af536a53a2546e6afbbc197bfb697644157ac28347dfb1685"
+  },
+  "quark": {
+    "commands": 15,
+    "hidden": 0,
+    "sha256": "a7ab2f98f7347e9c82e620179da2d3a4746f589efb33b85b92b3ad7a21c69213"
+  },
+  "steam": {
+    "commands": 20,
+    "hidden": 2,
+    "sha256": "aa12445301edab855174c8b8d323990d14ae3b89c4d73a8c9866b52ba5bb3bfc"
+  },
+  "vr": {
+    "commands": 32,
+    "hidden": 0,
+    "sha256": "84ee47fb82e1483802eff44b43307b3ddb2749d01c10d0421bb9cbd726459a7d"
+  },
+  "weather": {
+    "commands": 1,
+    "hidden": 0,
+    "sha256": "d008131d6848fb4ca62f9b8daccfe79a746b8164aa44554107869ef40326a06b"
+  },
+  "x": {
+    "commands": 13,
+    "hidden": 0,
+    "sha256": "4eefc522aa154855aa436a5a6487fe58b1f8302234cde56997c2b9165221ccb6"
+  },
+  "xianyu": {
+    "commands": 9,
+    "hidden": 0,
+    "sha256": "408307f7be89fb37f0cfa3336c542b2292ec7b1041101e7cb1d0fca029ed1195"
+  }
+}

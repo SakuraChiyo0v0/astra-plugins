@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "douyin",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "douyin.dir",
+      "description": "抖音下载根目录（绝对路径）；留空则必须给 --out",
+      "default": "",
+      "rule": "absolute"
+    }
+  ]
+}

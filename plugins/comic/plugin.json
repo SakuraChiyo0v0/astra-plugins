@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "comic",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "comic.dir",
+      "description": "漫画根目录（绝对路径）；环境变量 ASTRA_COMIC_DIR 优先；留空 = <ASTRA_HOME>/comic/library",
+      "default": "",
+      "rule": "absolute"
+    }
+  ]
+}

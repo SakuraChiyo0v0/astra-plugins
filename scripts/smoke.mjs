@@ -4,7 +4,13 @@ const read = file => readFileSync(file,'utf8')
 const meta = JSON.parse(read('plugin.json'))
 const commands = JSON.parse(read('commands.json'))
 const { default:plugin } = await import('data:text/javascript;base64,' + Buffer.from(read(meta.entry)).toString('base64'))
-assert.deepEqual(Object.keys(plugin.handlers).sort(), commands.map(c=>c.handler).sort())
+if (meta.hooks.includes('domain')) {
+  assert.deepEqual(Object.keys(plugin), ['domain'])
+  assert.equal(typeof plugin.domain, 'function')
+  assert.ok(commands.length > 0 && commands.every((c,i)=>c.handler==='run'+i))
+} else {
+  assert.deepEqual(Object.keys(plugin.handlers).sort(), commands.map(c=>c.handler).sort())
+}
 assert.deepEqual(Object.keys(plugin.library??{}).sort(), [...(meta.exports??[])].sort())
 assert.equal(typeof plugin.worker==='function',meta.hooks.includes('worker'))
 if(meta.id==='bili-media') {

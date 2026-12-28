@@ -1,10 +1,35 @@
 # Astra Plugins
 
-给 Astra CLI 按需安装插件。第一个插件是 **BeatSaver**，可以按歌名找 Beat Saber 地图、浏览新图和查询地图详情。
+[Astra CLI 2.0](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。包含 27 个业务插件和 1 个共享库，共 340 条公开业务命令。安装、升级、禁用和回退独立于宿主版本。需要 Node.js 24 或更高版本。
 
-**Bilibili 现处于 P4 本地试点。** `bili` 提供 44 条命令，依赖 `bili-media` 的画质和分 P 接口。请使用 [本地构建、安装与验证指南](docs/bilibili.md) 和 P4 宿主。当前公开签名索引仍然只提供 BeatSaver。
+## 快速开始
 
-需要支持签名索引的 Astra P3 预览宿主、Node.js 24 或更高版本，以及已初始化的本机 owner 身份。旧版 Astra 即便版本号相同，也可能没有这组管理命令。先用 `astra help plugin` 确认入口。使用独立预览包时，把下文的 `astra` 换成顶层的 `node astra.mjs`。
+使用本机 owner 文件身份。在 `plugin search` 查看可用包或档案。全新实例只提供核心命令，安装想用的插件即可。示例中的占位符请替换为本次预览返回的 `data.planDigest`。
+
+```sh
+astra plugin search
+astra plugin install bili --dry-run
+astra plugin install bili --accept-plan <planDigest>
+astra bili info BV17x411w7KC
+astra plugin disable bili
+astra plugin enable bili
+```
+
+| 档案 | 安装包数 | 适用范围 |
+| --- | ---: | --- |
+| `maps` | 1 | 仅 BeatSaver |
+| `video` | 3 | B 站、分 P 库和本地媒体工具 |
+| `desktop` | 11 | 桌面媒体、游戏、设备和常用查询 |
+| `nas` | 12 | 存储、媒体、阅读和归档 |
+| `full` | 28 | 原有全部业务域 |
+
+用 `astra plugin install --preset full --dry-run` 预览；核对命令、配置键、运行权限和依赖后，将 `--dry-run` 换成 `--accept-plan <planDigest>`。预设不重置已有开关。`bili` 自动安装 `bili-media`，`cloud` 需要 `quark`。`media` 可以独立处理本地文件，启用 `device` 后增加远端执行能力。
+
+原生域与宿主拥有相同的进程权限。只安装自己信任的代码。远端查询默认关闭，管理员可在安装或更新的预览和执行两步加入 `--service-read allow`。仅开放宿主审核过的查询，每个服务账号仍须有精确授权。
+
+[25 个原生域与配置迁移](docs/domains.md) · [Bilibili 的登录、调度和验证](docs/bilibili.md) · [正式签名和发布](docs/release.md)
+
+## BeatSaver
 
 ```sh
 astra plugin search beatsaver
@@ -39,14 +64,14 @@ astra plugin rollback beatsaver --to 1.1.0
 astra beatsaver info 14ec2
 ```
 
-[查看预发布包](https://github.com/SakuraChiyo0v0/astra-plugins/releases) · [BeatSaver 变更记录](plugins/beatsaver/CHANGELOG.md) · [SDK 协议](sdk/CHANGELOG.md) · [发布与信任说明](docs/release.md)
+[查看发行包](https://github.com/SakuraChiyo0v0/astra-plugins/releases) · [BeatSaver 变更记录](plugins/beatsaver/CHANGELOG.md) · [SDK 协议](sdk/CHANGELOG.md) · [发布与信任说明](docs/release.md)
 
 ## 离线安装
 
-从最新预发布下载 `index.json`，再从所需版本的预发布下载 `beatsaver-版本.tar.gz`。把两个文件放进同一目录，保留归档原样。将 `--offline` 指向该目录的绝对路径。离线包也需通过签名、适配性、有效期与摘要检查。已见过新版索引的实例会拒绝导入旧索引。
+从正式发行版下载 `index.json` 和所需的插件及依赖归档。把两个文件放进同一目录，保留归档原样。将 `--offline` 指向该目录的绝对路径。离线包也需通过签名、适配性、有效期与摘要检查。已见过新版索引的实例会拒绝导入旧索引。
 
 ```sh
-astra plugin install beatsaver@1.1.0 --offline /absolute/path/to/release
+astra plugin install beatsaver@1.2.0 --offline /absolute/path/to/release
 astra plugin doctor beatsaver
 ```
 
@@ -60,7 +85,8 @@ astra plugin doctor beatsaver
 npm ci --ignore-scripts
 npm run check
 npm run build -- beatsaver
-npm run verify
+npm run pack:local -- ./trial --all
+npm run verify:stable
 ```
 
 构建输出在 `.artifacts/`。`npm run verify` 用本地重建结果核对仓内最后一份签名索引，修改插件后请先更新版本并按发布流程准备新索引。编写新插件可从 [SDK 模板](sdk/template) 开始。

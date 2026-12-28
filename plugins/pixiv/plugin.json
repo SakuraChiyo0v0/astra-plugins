@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "pixiv",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "pixiv.dir",
+      "description": "Pixiv 图片根目录（绝对路径）；留空则 `pixiv pull` 必须给 --out",
+      "default": "",
+      "rule": "absolute"
+    },
+    {
+      "key": "pixiv.transport",
+      "description": "Pixiv 请求通道：auto（有 cookie 用 curl，否则 fetch）/ fetch / curl",
+      "default": "auto",
+      "choices": [
+        "auto",
+        "fetch",
+        "curl"
+      ]
+    },
+    {
+      "key": "pixiv.sensitive-dir",
+      "description": "敏感作品的落盘根目录，留空时使用 pixiv.dir",
+      "default": ""
+    },
+    {
+      "key": "pixiv.r18",
+      "description": "是否允许下载 R-18 作品（true / false）；命令行 --r18 可临时覆盖",
+      "default": "false",
+      "choices": [
+        "true",
+        "false"
+      ]
+    }
+  ]
+}

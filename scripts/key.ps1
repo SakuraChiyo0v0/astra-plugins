@@ -1,5 +1,6 @@
 # PowerShell 7，签名需在维护者本机上手动执行。私钥只以 Windows 当前用户保护的密文落盘。
-param([Parameter(Mandatory)][ValidateSet('init','sign')][string]$Action)
+param([Parameter(Mandatory)][ValidateSet('init','sign','sign-stable','sign-cli')][string]$Action,
+      [ValidatePattern('^[0-9a-f]{64}$')][string]$ExpectedDigest)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw '需要 Windows 当前用户的 DPAPI' }
 $gitDir = git rev-parse --absolute-git-dir
@@ -23,9 +24,10 @@ if ($Action -eq 'init') {
     }
     Write-Output '签名材料已在本机初始化，只有公钥可以提交。'
 } else {
+    if ($Action -in @('sign-stable','sign-cli') -and !$ExpectedDigest) { throw '请先核对待签名材料及 SHA-256' }
     $bytes = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($keyPath),$null,$mode)
     try {
-        [Convert]::ToBase64String($bytes) | & node scripts/sign.mjs sign
+        [Convert]::ToBase64String($bytes) | & node scripts/sign.mjs $Action $ExpectedDigest
         if ($LASTEXITCODE -ne 0) { throw '签名失败' }
     } finally { [Array]::Clear($bytes,0,$bytes.Length) }
 }

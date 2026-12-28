@@ -1,0 +1,7 @@
+{
+  "maps": ["beatsaver"],
+  "video": ["bili", "media"],
+  "desktop": ["bili", "beatsaver", "music", "media", "github", "weather", "steam", "device", "model", "vr"],
+  "nas": ["bili", "beatsaver", "music", "media", "github", "weather", "quark", "cloud", "novel", "comic", "archive"],
+  "full": ["beatsaver", "bili", "music", "media", "epic", "steam", "vr", "model", "quark", "cloud", "pixiv", "jm", "douyin", "lol", "heybox", "hupu", "llm", "device", "x", "novel", "comic", "archive", "mail", "weather", "xianyu", "booth", "github"]
+}

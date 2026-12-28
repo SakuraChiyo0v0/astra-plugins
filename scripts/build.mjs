@@ -18,11 +18,18 @@ export const version = z.string().regex(/^\d+\.\d+\.\d+$/).refine(v => semver.va
 export const range = z.string().min(1).max(128).refine(v => !!v.trim() && semver.validRange(v) !== null)
 export const requires = z.object({astra:range,node:range}).strict()
 export const release = z.object({sdk:range,platforms:z.array(z.enum(['linux','win32','darwin'])).nonempty()}).strict()
-export const capabilities = z.array(z.enum(['http','session','config','media','storage','jobs','notify']))
+export const capabilities = z.array(z.enum(['http','session','config','media','storage','jobs','notify','domain']))
   .max(7).refine(v => new Set(v).size === v.length)
+const config = z.array(z.object({
+  key:z.string().regex(/^[a-z][a-z0-9-]{0,47}\.[a-zA-Z][a-zA-Z0-9.-]{0,63}$/),
+  description:z.string().min(1).max(2048), default:z.string().max(2048),
+  choices:z.array(z.string().min(1).max(128)).nonempty().max(64).optional(),
+  rule:z.enum(['absolute','directoryName','epub']).optional(),
+}).strict()).nonempty().max(64).optional()
 const manifest = z.object({
   schemaVersion:z.literal(1), kind:z.literal('native'), apiVersion:z.literal(1), id, version, requires,
-  capabilities, dependencies:z.record(id,range), hooks:z.array(z.literal('worker')).max(1),
+  capabilities, dependencies:z.record(id,range), optionalDependencies:z.record(id,range).optional(),
+  config, hooks:z.array(z.enum(['worker','domain'])).max(1),
   exports:z.array(z.string().regex(/^[a-z][A-Za-z0-9_]{0,63}$/)).nonempty().max(32).optional(),
   entry:z.literal('dist/index.mjs'), commands:z.literal('commands.json'),
 }).strict()
@@ -40,13 +47,20 @@ export function manifests() {
     const name = id.parse(d.name)
     const meta = manifest.parse(json('plugins/'+name+'/plugin.json'))
     if (name !== meta.id) throw new Error('目录与 id 不一致')
+    const isDomain = meta.hooks.includes('domain')
+    if (isDomain !== meta.capabilities.includes('domain') || (isDomain && (meta.capabilities.length!==1 || meta.exports)) ||
+      (!isDomain && (meta.config || meta.optionalDependencies)) ||
+      meta.config?.some(k=>!k.key.startsWith(name+'.') || (k.choices && (k.rule || !k.choices.includes(k.default)))) ||
+      new Set(meta.config?.map(k=>k.key)).size!==(meta.config?.length??0) || Object.keys(meta.optionalDependencies??{}).some(k=>Object.hasOwn(meta.dependencies,k))) {
+      throw new Error('受控域声明不一致：'+name)
+    }
     all.set(name,meta)
   }
   const done = new Set()
   function visit(name, chain) {
     if (done.has(name)) return
     if (chain.includes(name)) throw new Error('循环依赖：'+[...chain,name].join(' → '))
-    for (const [dep, spec] of Object.entries(all.get(name).dependencies)) {
+    for (const [dep, spec] of Object.entries({...all.get(name).dependencies,...all.get(name).optionalDependencies})) {
       if (!all.has(dep) || !semver.satisfies(all.get(dep).version,spec)) throw new Error('依赖不满足：'+dep)
       visit(dep,[...chain,name])
     }
@@ -61,18 +75,12 @@ export function affected(all, files) {
   let size
   do {
     size=changes.size
-    for (const [name,m] of all) if (Object.keys(m.dependencies).some(d=>changes.has(d))) changes.add(name)
+    for (const [name,m] of all) if (Object.keys({...m.dependencies,...m.optionalDependencies}).some(d=>changes.has(d))) changes.add(name)
   } while (changes.size !== size)
   return [...changes].filter(n=>all.has(n)).sort()
 }
 
-export async function compile(name) {
-  const meta = manifests().get(id.parse(name))
-  if (!meta) throw new Error('未找到插件目录')
-  const dir = 'plugins/' + name
-  const support = release.parse(json(dir+'/release.json'))
-  if (!semver.satisfies(sdkCheck(),support.sdk)) throw new Error('SDK 版本不支持')
-  if (!readFileSync(dir+'/CHANGELOG.md','utf8').includes('## '+meta.version+'\n')) throw new Error('缺少变更记录')
+async function buildNative(name,dir,meta) {
   const bundle = await build({
     entryPoints:[dir+'/plugin.ts'], bundle:true, write:false, metafile:true,
     target:'node24', format:'esm', platform:'node', legalComments:'none', charset:'utf8',
@@ -101,6 +109,28 @@ export async function compile(name) {
     !names.every(key => typeof plugin.library[key] === 'function') ||
     meta.hooks.includes('worker') !== (typeof plugin.worker === 'function') ||
     meta.hooks.includes('worker') !== meta.capabilities.includes('jobs')) throw new Error('入口导出与声明不匹配')
+  return {source,commands}
+}
+
+async function domainFactory(name) {
+  const {buildDomain} = await import('./domain-build.mjs')
+  const {source,commands} = await buildDomain(name)
+  const plugin = (await import('data:text/javascript;base64,'+source.toString('base64'))).default
+  if (typeof plugin?.domain!=='function' || Object.keys(plugin).length!==1 ||
+      !Array.isArray(commands) || !commands.length || commands.length>256 ||
+      commands.some((c,i)=>c.handler!=='run'+i || !Array.isArray(c.path) || !c.usage || !c.summary))
+    throw new Error('业务域工厂或静态描述无效：'+name)
+  return {source,commands}
+}
+
+export async function compile(name) {
+  const meta = manifests().get(id.parse(name))
+  if (!meta) throw new Error('未找到插件目录')
+  const dir = 'plugins/' + name
+  const support = release.parse(json(dir+'/release.json'))
+  if (!semver.satisfies(sdkCheck(),support.sdk)) throw new Error('SDK 版本不支持')
+  if (!readFileSync(dir+'/CHANGELOG.md','utf8').includes('## '+meta.version+'\n')) throw new Error('缺少变更记录')
+  const {source,commands} = meta.hooks.includes('domain') ? await domainFactory(name) : await buildNative(name,dir,meta)
   const description = Buffer.from(JSON.stringify(commands))
   if (source.length>4194304 || description.length>524288 || Buffer.byteLength(JSON.stringify(meta))>16384) throw new Error('文件超限')
   const stream = pack()
@@ -118,8 +148,9 @@ export async function compile(name) {
     id:name, version:meta.version, sha256:digest(bytes), bytes:bytes.length, commandsSha256:digest(description),
     url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+file, requires:meta.requires, ...support,
     dependencies:meta.dependencies, capabilities:meta.capabilities,
+    ...(meta.optionalDependencies ? {optionalDependencies:meta.optionalDependencies} : {}),
   }
-  return {tag,file,bytes,ref}
+  return {tag,file,bytes,ref,files:[digest(JSON.stringify(meta)),digest(description),digest(source)]}
 }
 
 export async function writePackage(name) {

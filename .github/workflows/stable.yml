@@ -1,0 +1,127 @@
+name: Publish signed Astra plugins
+on:
+  push:
+    tags: ['stable-*']
+permissions:
+  contents: read
+concurrency:
+  group: astra-stable
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [24.18.0, 26.7.0]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Verify history and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^stable-[1-9][0-9]{0,9}$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if git show-ref --verify --quiet refs/remotes/origin/stable; then
+            git merge-base --is-ancestor origin/stable "$GITHUB_SHA"
+            git show origin/stable:registry/stable.json > .build-previous.json
+          else
+            git show origin/preview:registry/index.json > .build-previous.json
+          fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/stable.mjs verify "$GITHUB_REF_NAME" .build-previous.json
+          node scripts/domain-check.mjs
+      - name: Smoke test all archives without repository or network
+        if: runner.os == 'Linux' && matrix.node == '26.7.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir smoke
+          cp scripts/smoke.mjs smoke/
+          for package in .artifacts/"$GITHUB_REF_NAME"/*.tar.gz; do
+            dir="smoke/$(basename "$package" .tar.gz)"
+            mkdir "$dir"
+            tar -xzf "$package" -C "$dir"
+          done
+          docker run --rm --network none --read-only -v "$PWD/smoke:/trial:ro" -w /trial node:26.7.0-bookworm-slim sh -ec 'for d in */; do (cd "$d" && node ../smoke.mjs); done'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: runner.os == 'Linux' && matrix.node == '26.7.0'
+        with:
+          name: stable-distribution
+          path: .artifacts/${{ github.ref_name }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.repository == 'SakuraChiyo0v0/astra-plugins' && github.ref_type == 'tag'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: stable-distribution
+          path: release
+      - name: Verify hosted bytes before updating the stable channel
+        working-directory: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^stable-[1-9][0-9]{0,9}$ ]]
+          [[ -f SHA256SUMS && -f index.json ]]
+          base="repos/$GH_REPO"
+          [[ "$(gh api "$base/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          sha256sum --strict -c SHA256SUMS
+          mapfile -t files < <(awk '{print $2}' SHA256SUMS)
+          files+=(SHA256SUMS)
+          [[ "${#files[@]}" == "$(find . -type f | wc -l)" ]]
+          for name in "${files[@]}"; do
+            [[ "$name" =~ ^[a-z][a-z0-9-]*-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz$ || "$name" == index.json || "$name" == SHA256SUMS ]]
+          done
+          rid=$(gh api "$base/releases?per_page=100" | jq -r --arg t "$tag" '.[]|select(.tag_name==$t)|.id')
+          if [[ -z "$rid" ]]; then
+            gh release create "$tag" --verify-tag --draft \
+              --title "Astra 2.0 插件 · $tag" \
+              --notes "每个包均可独立安装和升级。使用 Astra 2.0 的 plugin search 查看索引。离线安装请下载 index.json 及所选插件和依赖的 tar.gz，详见仓库 README。" \
+              "${files[@]}"
+            rid=$(gh api "$base/releases?per_page=100" | jq -r --arg t "$tag" '.[]|select(.tag_name==$t)|.id')
+          fi
+          [[ "$rid" =~ ^[0-9]+$ ]]
+          meta=$(gh api "$base/releases/$rid")
+          jq -e --arg t "$tag" --argjson n "${#files[@]}" '.tag_name==$t and (.prerelease|not) and (.assets|length==$n)' <<<"$meta"
+          for name in "${files[@]}"; do
+            hash=$(sha256sum "$name" | cut -d' ' -f1)
+            size=$(wc -c < "$name")
+            jq -e --arg n "$name" --arg h "sha256:$hash" --argjson s "$size" \
+              'any(.assets[]; .name==$n and .state=="uploaded" and .digest==$h and .size==$s)' <<<"$meta"
+          done
+          if jq -e .draft <<<"$meta"; then
+            gh api --method PATCH "$base/releases/$rid" -F draft=false -F prerelease=false -f make_latest=true --jq .html_url
+          fi
+          gh api "$base/releases/tags/$tag" | jq -e '(.draft|not) and (.prerelease|not)'
+          current=$(gh api "$base/git/matching-refs/heads/stable" --jq '.[]|select(.ref=="refs/heads/stable")|.object.sha')
+          if [[ -z "$current" ]]; then
+            gh api --method POST "$base/git/refs" -f ref=refs/heads/stable -f sha="$GITHUB_SHA" --jq .ref
+          elif [[ "$current" != "$GITHUB_SHA" ]]; then
+            gh api --method PATCH "$base/git/refs/heads/stable" -f sha="$GITHUB_SHA" -F force=false --jq .ref
+          fi
+          [[ "$(gh api "$base/git/ref/heads/stable" --jq .object.sha)" == "$GITHUB_SHA" ]]

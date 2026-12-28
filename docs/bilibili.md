@@ -1,6 +1,6 @@
-# Bilibili 本地试点
+# Bilibili 插件
 
-`bili@1.0.0` 和 `bili-media@1.0.0` 是本地开发包。它们尚未发布到 GitHub Release 或签名索引。需要 Node.js 24 或更高版本以及支持 SDK 1.1 服务的 Astra P4 开发宿主。运行音视频任务还需要 FFmpeg 与 ffprobe。
+`bili@1.0.0` 使用 `bili-media@1.0.0` 提供的画质和分 P 能力。推荐使用 Astra 2.0 与 Node.js 24 或更高版本。音视频处理需要 FFmpeg 与 ffprobe。正式安装见[快速开始](../README.md#快速开始)。下文提供从本地构建和隔离验收的方法。
 
 ## 构建
 

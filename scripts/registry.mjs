@@ -11,10 +11,12 @@ const sha = z.string().regex(/^[a-f0-9]{64}$/)
 const ref = release.extend({
   id, version, sha256:sha, bytes:z.number().int().min(1).max(6291456),
   commandsSha256:sha, url:z.string().max(400), requires,
-  dependencies:z.record(id,range), capabilities,
+  dependencies:z.record(id,range), optionalDependencies:z.record(id,range).optional(), capabilities,
+  files:z.tuple([sha,sha,sha]).optional(),
+  releaseTag:z.string().regex(/^stable-[1-9]\d{0,9}$/).optional(),
 }).strict()
 const schema = z.object({
-  repository:z.literal(repo), channel:z.literal('preview'), sequence:z.number().int().positive().max(2147483647),
+  repository:z.literal(repo), channel:z.enum(['preview','stable']), sequence:z.number().int().positive().max(2147483647),
   issuedAt:z.string().datetime(), expiresAt:z.string().datetime(),
   packages:z.array(ref).min(1).max(1024), presets:z.record(id,z.array(id).nonempty().max(64)),
   revoked:z.array(sha).max(1024),
@@ -27,12 +29,14 @@ export function validate(raw, old, now=Date.now()) {
   if (old && (doc.sequence!==old.sequence+1 || issued<Date.parse(old.issuedAt) ||
     !isDeepStrictEqual(doc.packages.slice(0,old.packages.length),old.packages) ||
     old.revoked.some(hash=>!doc.revoked.includes(hash)))) throw new Error('禁止回放、改写历史产物或撤销记录')
+  if (old?.channel==='stable' && doc.channel!=='stable') throw new Error('禁止退回预览通道')
   const keys = new Set()
   for (const p of doc.packages) {
     const key=p.id+'@'+p.version
     if (keys.has(key)) throw new Error('重复版本：'+key)
     keys.add(key)
-    const url='https://github.com/'+repo+'/releases/download/'+p.id+'-v'+p.version+'/'+p.id+'-'+p.version+'.tar.gz'
+    if (p.releaseTag && (p.files?.[1]!==p.commandsSha256 || doc.channel!=='stable' || Number(p.releaseTag.slice(7))>doc.sequence)) throw new Error('批次不可用')
+    const url='https://github.com/'+repo+'/releases/download/'+(p.releaseTag??(p.id+'-v'+p.version))+'/'+p.id+'-'+p.version+'.tar.gz'
     if (p.url!==url) throw new Error('产物来源错误')
   }
   if (doc.revoked.some(h=>!doc.packages.some(p=>p.sha256===h))) throw new Error('未知撤销目标')

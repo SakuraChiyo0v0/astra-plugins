@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "x",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.0.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [
+    "domain"
+  ],
+  "dependencies": {},
+  "hooks": [
+    "domain"
+  ],
+  "config": [
+    {
+      "key": "x.dir",
+      "description": "X 媒体根目录（绝对路径），留空时使用 <ASTRA_HOME>/x-media",
+      "default": "",
+      "rule": "absolute"
+    },
+    {
+      "key": "x.bin",
+      "description": "twitter-cli / gallery-dl 所在目录；留空时使用 <ASTRA_HOME>/bin，环境变量 ASTRA_X_BIN 优先",
+      "default": ""
+    }
+  ]
+}
