@@ -1,0 +1,15 @@
+node_modules/
+.artifacts/
+.build/
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.dpapi
+*.sqlite*
+*.db
+*.tar.gz
+*.tmp
+.DS_Store

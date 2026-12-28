@@ -1,0 +1,127 @@
+import { build } from 'esbuild'
+import { pack } from 'tar-stream'
+import { gzipSync } from 'node:zlib'
+import { buffer } from 'node:stream/consumers'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { relative, resolve, join, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import semver from 'semver'
+import { z } from 'zod'
+
+export const json = file => JSON.parse(readFileSync(file,'utf8'))
+export const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+export const output = '.artifacts'
+export const repo = 'SakuraChiyo0v0/astra-plugins'
+export const id = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/).refine(s => !/^(con|prn|aux|nul|com[0-9]|lpt[0-9]|constructor|prototype)$/.test(s))
+export const version = z.string().regex(/^\d+\.\d+\.\d+$/).refine(v => semver.valid(v) === v)
+export const range = z.string().min(1).max(128).refine(v => !!v.trim() && semver.validRange(v) !== null)
+export const requires = z.object({astra:range,node:range}).strict()
+export const release = z.object({sdk:range,platforms:z.array(z.enum(['linux','win32','darwin'])).nonempty()}).strict()
+const manifest = z.object({
+  schemaVersion:z.literal(1), kind:z.literal('native'), apiVersion:z.literal(1), id, version, requires,
+  capabilities:z.array(z.literal('http')).max(1), dependencies:z.record(id,range), hooks:z.tuple([]),
+  entry:z.literal('dist/index.mjs'), commands:z.literal('commands.json'),
+}).strict()
+
+export function sdkCheck() {
+  for (const [file, hash] of Object.entries(json('sdk/SHA256.json'))) {
+    if (digest(readFileSync(join('sdk',file))) !== hash) throw new Error('SDK 快照不一致：'+file)
+  }
+  return json('sdk/package.json').version
+}
+export function manifests() {
+  const all = new Map()
+  for (const d of readdirSync('plugins',{withFileTypes:true})) {
+    if (!d.isDirectory()) throw new Error('plugins 下仅允许独立的插件目录')
+    const name = id.parse(d.name)
+    const meta = manifest.parse(json('plugins/'+name+'/plugin.json'))
+    if (name !== meta.id) throw new Error('目录与 id 不一致')
+    all.set(name,meta)
+  }
+  const done = new Set()
+  function visit(name, chain) {
+    if (done.has(name)) return
+    if (chain.includes(name)) throw new Error('循环依赖：'+[...chain,name].join(' → '))
+    for (const [dep, spec] of Object.entries(all.get(name).dependencies)) {
+      if (!all.has(dep) || !semver.satisfies(all.get(dep).version,spec)) throw new Error('依赖不满足：'+dep)
+      visit(dep,[...chain,name])
+    }
+    done.add(name)
+  }
+  for (const name of all.keys()) visit(name,[])
+  return all
+}
+export function affected(all, files) {
+  if (files.some(f=> !f.startsWith('plugins/'))) return [...all.keys()].sort()
+  const changes = new Set(files.map(f=>f.split('/')[1]))
+  let size
+  do {
+    size=changes.size
+    for (const [name,m] of all) if (Object.keys(m.dependencies).some(d=>changes.has(d))) changes.add(name)
+  } while (changes.size !== size)
+  return [...changes].filter(n=>all.has(n)).sort()
+}
+
+export async function compile(name) {
+  const meta = manifests().get(id.parse(name))
+  if (!meta) throw new Error('未找到插件目录')
+  const dir = 'plugins/' + name
+  const support = release.parse(json(dir+'/release.json'))
+  if (!semver.satisfies(sdkCheck(),support.sdk)) throw new Error('SDK 版本不支持')
+  if (!readFileSync(dir+'/CHANGELOG.md','utf8').includes('## '+meta.version+'\n')) throw new Error('缺少变更记录')
+  const bundle = await build({
+    entryPoints:[dir+'/plugin.ts'], bundle:true, write:false, metafile:true,
+    target:'node24', format:'esm', platform:'node', legalComments:'none', charset:'utf8',
+  })
+  for (const f of Object.keys(bundle.metafile.inputs)) {
+    const rel = relative(resolve(dir),resolve(f))
+    if (f !== 'sdk/index.ts' && (rel.startsWith('..'+sep) || resolve(dir,rel) !== resolve(f))) throw new Error('插件依赖越界：'+f)
+  }
+  if (Object.values(bundle.metafile.outputs).some(o=>o.imports.length)) throw new Error('运行时不能依赖其它模块')
+  const source = Buffer.from(bundle.outputFiles[0].contents)
+  const plugin = (await import('data:text/javascript;base64,'+source.toString('base64'))).default
+  const seen = new Set()
+  const commands = plugin.descriptors.map(({id:owner,...c})=>{
+    if (owner !== name || c.path.length>10 || !c.path.every(p=>id.safeParse(p).success) ||
+      !c.usage.startsWith('astra '+[owner,...c.path].join(' ')) || !c.summary ||
+      c.hidden !== undefined || c.localOnly !== undefined || !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(c.handler) ||
+      seen.has(c.handler) || typeof plugin.handlers[c.handler] !== 'function') throw new Error('命令或入口不一致')
+    seen.add(c.handler)
+    return c
+  })
+  if (!commands.length || commands.length>256 || Object.keys(plugin.handlers).length !== commands.length) throw new Error('错误的命令数量')
+  const description = Buffer.from(JSON.stringify(commands))
+  if (source.length>4194304 || description.length>524288 || Buffer.byteLength(JSON.stringify(meta))>16384) throw new Error('文件超限')
+  const stream = pack()
+  const uncompressed = buffer(stream)
+  for (const [file,data] of [['plugin.json',JSON.stringify(meta)],['commands.json',description],['dist/index.mjs',source]]) {
+    stream.entry({name:file,mode:0o444,mtime:new Date(0),uid:0,gid:0},data)
+  }
+  stream.finalize()
+  // 固定 gzip 头和无压缩块，使不同系统与 zlib 版本生成相同归档。
+  const bytes = gzipSync(await uncompressed,{level:0})
+  bytes[9]=255
+  const file = name+'-'+meta.version+'.tar.gz'
+  const tag = name+'-v'+meta.version
+  const ref = {
+    id:name, version:meta.version, sha256:digest(bytes), bytes:bytes.length, commandsSha256:digest(description),
+    url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+file, requires:meta.requires, ...support,
+    dependencies:meta.dependencies, capabilities:meta.capabilities,
+  }
+  return {tag,file,bytes,ref}
+}
+
+export async function writePackage(name) {
+  const result = await compile(name)
+  mkdirSync(output,{recursive:true})
+  const path = join(output,result.file)
+  if (existsSync(path) && digest(readFileSync(path)) !== result.ref.sha256) throw new Error('同版异包，检查变更并提升版本')
+  if (!existsSync(path)) writeFileSync(path,result.bytes,{flag:'wx'})
+  return result
+}
+if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
+  for (const name of process.argv.slice(2).length ? process.argv.slice(2) : manifests().keys()) {
+    console.log(JSON.stringify((await writePackage(name)).ref))
+  }
+}

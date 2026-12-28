@@ -1,0 +1,119 @@
+name: Plugin checks and preview
+on:
+  push:
+    branches: [main]
+    tags: ['*-v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [24.18.0, 26.7.0]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - name: Rebuild and compare signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^[a-z][a-z0-9-]*-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+            args=("$GITHUB_REF_NAME")
+            if git show-ref --verify --quiet refs/remotes/origin/preview; then
+              git show origin/preview:registry/index.json > .build-previous.json
+              args+=(.build-previous.json)
+            fi
+            node scripts/registry.mjs verify "${args[@]}"
+          else
+            node scripts/registry.mjs verify
+          fi
+      - name: Load the bundled entry without source or dependencies
+        if: runner.os == 'Linux' && matrix.node == '26.7.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir smoke
+          tar -xzf .artifacts/release/*.tar.gz -C smoke
+          cp scripts/smoke.mjs smoke/
+          docker run --rm --network none --read-only -v "$PWD/smoke:/trial:ro" -w /trial node:26.7.0-bookworm-slim node smoke.mjs
+      - name: Stage the checked three-file release
+        if: github.ref_type == 'tag' && runner.os == 'Linux' && matrix.node == '26.7.0'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: checked-package
+          path: .artifacts/release/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'SakuraChiyo0v0/astra-plugins'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: astra-preview-publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: checked-package
+          path: release
+      - name: Publish the verified assets, then advance preview
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^[a-z][a-z0-9-]*-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="${tag%-v*}-${tag##*-v}.tar.gz"
+          [[ -f "$file" && -f index.json && -f SHA256SUMS && $(find . -type f | wc -l) == 3 ]]
+          sha256sum --strict -c SHA256SUMS
+          base="repos/$GH_REPO"
+          [[ "$(gh api "$base/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          find_release() {
+            gh api "$base/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name==$tag) | .id'
+          }
+          rid=$(find_release)
+          if [[ -z "$rid" ]]; then
+            gh release create "$tag" --draft --verify-tag --prerelease --latest=false \
+              --title "$tag · Astra 插件预览" \
+              --notes "独立插件预览。使用支持签名索引的 Astra P3 安装。离线导入请同时下载 index.json 和对应版本的 tar.gz。变更说明见插件目录的 CHANGELOG.md。" \
+              "$file" index.json SHA256SUMS
+            rid=$(find_release)
+          fi
+          [[ "$rid" =~ ^[0-9]+$ ]]
+          metadata=$(gh api "$base/releases/$rid")
+          jq -e --arg t "$tag" '.tag_name==$t and .prerelease and (.assets|length==3)' <<<"$metadata"
+          for name in "$file" index.json SHA256SUMS; do
+            hash=$(sha256sum "$name" | cut -d' ' -f1)
+            size=$(wc -c <"$name")
+            jq -e --arg n "$name" --arg h "sha256:$hash" --argjson s "$size" \
+              'any(.assets[]; .name==$n and .state=="uploaded" and .digest==$h and .size==$s)' <<<"$metadata"
+          done
+          if jq -e .draft <<<"$metadata"; then
+            gh api --method PATCH "$base/releases/$rid" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
+          fi
+          gh api "$base/releases/tags/$tag" | jq -e '.prerelease and (.draft|not) and (.assets|length==3)'
+          current=$(gh api "$base/git/matching-refs/heads/preview" --jq '.[] | select(.ref=="refs/heads/preview") | .object.sha')
+          if [[ -z "$current" ]]; then
+            gh api --method POST "$base/git/refs" -f ref=refs/heads/preview -f sha="$GITHUB_SHA" --jq .ref
+          elif [[ "$current" != "$GITHUB_SHA" ]]; then
+            gh api --method PATCH "$base/git/refs/heads/preview" -f sha="$GITHUB_SHA" -F force=false --jq .ref
+          fi
+          [[ "$(gh api "$base/git/ref/heads/preview" --jq .object.sha)" == "$GITHUB_SHA" ]]
