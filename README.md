@@ -11,7 +11,7 @@ astra plugin install beatsaver
 astra beatsaver info 14ec2
 ```
 
-地图 `14ec2` 的歌名是 *Left Behind (FNAF Remix/Cover)*，时长 4 分 53 秒。返回的单个 JSON 中可以读取 `data.songName` 和 `data.durationText`。地图查询会访问 BeatSaver 公开 API，无需 BeatSaver 账号。
+地图 `14ec2` 的歌名是 *Left Behind (FNAF Remix/Cover)*，时长 4 分 53 秒。返回的单个 JSON 中可以读取 `data.songName` 和 `data.durationText`。从 1.2.0 起，`data.url` 还会给出[地图页面](https://beatsaver.com/maps/14ec2)。地图查询会访问 BeatSaver 公开 API，无需 BeatSaver 账号。
 
 ## 使用与更新
 
@@ -27,11 +27,21 @@ astra plugin enable beatsaver
 
 安装和更新会把版本与摘要锁定到当前实例。`plugin remove beatsaver` 移除活动引用并保留历史文件。回退只能指向本机已有且未撤销的版本。若使用带内置 BeatSaver 的兼容宿主，请先按宿主提示核对替换计划。建议从全新精简实例开始。
 
+要从头验证更新，可在空实例依次运行以下命令。升级后地图详情会增加 `data.url`，回退后该字段消失。宿主文件保持不变。
+
+```sh
+astra plugin install beatsaver@1.1.0
+astra plugin update beatsaver@1.2.0
+astra beatsaver info 14ec2
+astra plugin rollback beatsaver --to 1.1.0
+astra beatsaver info 14ec2
+```
+
 [查看预发布包](https://github.com/SakuraChiyo0v0/astra-plugins/releases) · [BeatSaver 变更记录](plugins/beatsaver/CHANGELOG.md) · [SDK 协议](sdk/CHANGELOG.md) · [发布与信任说明](docs/release.md)
 
 ## 离线安装
 
-从同一次预发布中下载 `index.json` 和相应的 `beatsaver-版本.tar.gz`，不解压，放进同一目录。将 `--offline` 指向该目录的绝对路径。离线包也需通过签名、适配性、有效期与摘要检查。
+从最新预发布下载 `index.json`，再从所需版本的预发布下载 `beatsaver-版本.tar.gz`。把两个文件放进同一目录，保留归档原样。将 `--offline` 指向该目录的绝对路径。离线包也需通过签名、适配性、有效期与摘要检查。已见过新版索引的实例会拒绝导入旧索引。
 
 ```sh
 astra plugin install beatsaver@1.1.0 --offline /absolute/path/to/release

@@ -130,6 +130,7 @@ const info: Command = {
     return {
       data: {
         id: m.id,
+        url: 'https://beatsaver.com/maps/' + encodeURIComponent(m.id),
         name: m.name,
         songName: m.songName,
         songAuthorName: m.songAuthorName,

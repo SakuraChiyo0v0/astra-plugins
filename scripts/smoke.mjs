@@ -14,6 +14,7 @@ if (meta.id==='beatsaver') {
     }}},
   })
   assert.equal(result.data.id,'14ec2')
+  assert.equal(result.data.url,'https://beatsaver.com/maps/14ec2')
   assert.equal(result.data.durationText,'4:53')
 }
 console.log(JSON.stringify({id:meta.id,version:meta.version,node:process.version,platform:process.platform,commands:commands.length}))
