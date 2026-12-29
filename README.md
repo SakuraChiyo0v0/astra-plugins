@@ -1,132 +1,184 @@
+![Astra Plugins · astra plugin search](docs/assets/astra-plugins.svg)
+
+<p align="center"><strong>给 Astra 挑一组插件，或者从一条命令写起。</strong></p>
+
+<p align="center">
+  <a href="https://github.com/SakuraChiyo0v0/astra-cli">主仓</a> ·
+  <a href="#插件目录">插件目录</a> ·
+  <a href="#从零创建一个插件">开发插件</a> ·
+  <a href="https://github.com/SakuraChiyo0v0/astra-plugins/releases">发行包</a> ·
+  <a href="docs/release.md">签名</a>
+</p>
+
 # Astra Plugins
 
-[Astra CLI 2.0](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。包含 27 个业务插件和 1 个共享库，共 344 条公开业务命令。安装、升级、禁用和回退独立于宿主版本。需要 Node.js 24 或更高版本。
+[Astra CLI](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。这里有 **27 个业务插件、1 个共享库、344 条公开命令**。每个包独立发版，可以单独安装、停用、升级和回退。
 
 ## 快速开始
 
-使用本机 owner 文件身份。在 `plugin search` 查看可用包或档案。全新实例只提供核心命令，安装想用的插件即可。示例中的占位符请替换为本次预览返回的 `data.planDigest`。
+想查 B 站视频的分 P 和画质？在已初始化的 Astra 2.x 实例上，用本机所有者身份先看安装计划。只使用插件时无需克隆仓库。
+
+```sh
+astra plugin install bili --dry-run
+```
+
+这一步读取签名索引和包信息，不执行插件入口。全新实例上的计划里会看到两个包。
+
+| 包 | 命令 | 用途 |
+| --- | ---: | --- |
+| [`bili`](plugins/bili/) | 44 | 视频信息、历史与订阅 |
+| [`bili-media`](plugins/bili-media/) | 0 | 解析分 P 和画质名称 |
+
+确认来源、依赖和权限后，将 `PLAN_DIGEST` 换成刚才返回的 `data.planDigest`。最后一条命令会访问 B 站公开接口，返回标题、时长和分 P 列表，无需登录。
+
+```sh
+astra plugin install bili --accept-plan PLAN_DIGEST
+astra plugin doctor bili
+astra bili info BV1GJ411x7h7
+```
+
+这里的 `astra` 指向你安装的入口。没有配置命令别名时，可以沿用[安装指南](https://github.com/SakuraChiyo0v0/astra-cli/blob/master/docs/release-assets.md)中的 `node "$entry"`。各插件的账号、外部工具和区域要求有所不同。
+
+## 插件目录
+
+点包名查看源码和变更记录。安装后用 `astra help` 加包名查看当前实例支持的命令。
+
+| 你想做什么 | 按需选装 |
+| --- | --- |
+| 找视频、看收藏、处理本地媒体 | [bili](plugins/bili/) · [douyin](plugins/douyin/) · [media](plugins/media/) |
+| 管理曲库、歌单与听歌记录 | [music](plugins/music/) |
+| 查游戏库、价格、战绩和谱面 | [steam](plugins/steam/) · [epic](plugins/epic/) · [lol](plugins/lol/) · [beatsaver](plugins/beatsaver/) |
+| 找 VRChat 世界、看社区动态 | [vr](plugins/vr/) · [heybox](plugins/heybox/) · [hupu](plugins/hupu/) · [x](plugins/x/) |
+| 看插画、追连载、整理电子书 | [pixiv](plugins/pixiv/) · [comic](plugins/comic/) · [jm](plugins/jm/) · [novel](plugins/novel/) |
+| 管理网盘、执行设备与会话归档 | [cloud](plugins/cloud/) · [quark](plugins/quark/) · [device](plugins/device/) · [archive](plugins/archive/) |
+| 查 GitHub 收藏、调用模型、找模型文件 | [github](plugins/github/) · [llm](plugins/llm/) · [model](plugins/model/) |
+| 查邮件、商品和天气 | [mail](plugins/mail/) · [booth](plugins/booth/) · [xianyu](plugins/xianyu/) · [weather](plugins/weather/) |
+
+### 一次装一组
 
 ```sh
 astra plugin search
-astra plugin install bili --dry-run
-astra plugin install bili --accept-plan <planDigest>
-astra bili info BV17x411w7KC
-astra plugin disable bili
-astra plugin enable bili
+astra plugin install --preset video --dry-run
 ```
 
-| 档案 | 安装包数 | 适用范围 |
+预设只补缺失的包，保留已装版本和开关。下表按空实例计算，包含自动安装的依赖。确认时保留 `--preset video`，将 `--dry-run` 换成 `--accept-plan PLAN_DIGEST`。
+
+| 预设 | 包数 | 适合 |
 | --- | ---: | --- |
-| `maps` | 1 | 仅 BeatSaver |
-| `video` | 3 | B 站、分 P 库和本地媒体工具 |
-| `desktop` | 11 | 桌面媒体、游戏、设备和常用查询 |
-| `nas` | 12 | 存储、媒体、阅读和归档 |
-| `full` | 28 | 原有全部业务域 |
+| `maps` | 1 | 只查 Beat Saber 谱面 |
+| `video` | 3 | B 站、分 P 与画质库、本地媒体工具 |
+| `desktop` | 11 | 桌面常用的影音、游戏、VRChat 和设备管理 |
+| `nas` | 12 | 网盘、媒体、阅读和归档 |
+| `full` | 28 | 所有业务插件与共享库 |
 
-用 `astra plugin install --preset full --dry-run` 预览；核对命令、配置键、运行权限和依赖后，将 `--dry-run` 换成 `--accept-plan <planDigest>`。预设不重置已有开关。`bili` 自动安装 `bili-media`，`cloud` 需要 `quark`。`media` 可以独立处理本地文件，启用 `device` 后增加远端执行能力。
+[查看预设清单](registry/stable-presets.json) · [B 站账号和订阅](docs/bilibili.md) · [原生插件与数据迁移](docs/domains.md)
 
-原生域与宿主拥有相同的进程权限。只安装自己信任的代码。远端查询默认关闭，管理员可在安装或更新的预览和执行两步加入 `--service-read allow`。仅开放宿主审核过的查询，每个服务账号仍须有精确授权。
+<details>
+<summary><strong>为什么有些插件会一起装？</strong> · 必需依赖、可选依赖与共享库</summary>
 
-[25 个原生域与配置迁移](docs/domains.md) · [Bilibili 的登录、调度和验证](docs/bilibili.md) · [正式签名和发布](docs/release.md)
+- **必需依赖** · `cloud` 使用 `quark` 提供的网盘接口。要停用 `quark`，先处理仍在使用它的 `cloud`。
+- **可选依赖** · `media` 单独安装就能在本机处理视频。装好并配置 `device` 后，还可以选择远端设备。
+- **共享库** · `bili-media` 提供函数，不注册用户命令。用 `astra plugin info bili-media` 查看哪些包依赖它。
+
+</details>
 
 ## VRCX-Sakura
 
 `vr` 插件从 1.1.0 起支持 [Sakura 历史查询](docs/domains.md#vrcx-sakura)。在连接同步库的 Astra 2.x 实例中运行 `astra vr vrcx session` 查看最近一段游玩时长，用 `astra help vr vrcx` 查看全部查询。
 
-## BeatSaver
-
-```sh
-astra plugin search beatsaver
-astra plugin install beatsaver --dry-run
-astra plugin install beatsaver
-astra beatsaver info 14ec2
-```
-
-地图 `14ec2` 的歌名是 *Left Behind (FNAF Remix/Cover)*，时长 4 分 53 秒。返回的单个 JSON 中可以读取 `data.songName` 和 `data.durationText`。从 1.2.0 起，`data.url` 还会给出[地图页面](https://beatsaver.com/maps/14ec2)。地图查询会访问 BeatSaver 公开 API，无需 BeatSaver 账号。
-
 ## 使用与更新
 
 ```sh
-astra beatsaver search "taylor swift" --limit 3
-astra beatsaver latest --limit 1
-astra plugin update beatsaver --dry-run
-astra plugin update beatsaver
+astra plugin list
+astra plugin info bili
+astra plugin update bili --dry-run
+```
+
+`install`、`update`、`disable`、`enable`、`rollback` 和 `remove` 都支持先预览、再凭摘要确认。计划变化后要重新预览。移除会保留数据和历史包，回退只能选择本机仍保存、验证通过且未被撤销的版本。
+
+<details>
+<summary><strong>试一次版本回退，或在离线环境安装</strong></summary>
+
+### BeatSaver
+
+在已安装 BeatSaver 1.2.0 且仍保留 1.1.0 的测试实例中，可以先查看版本，再预览回退计划。查询地图需要联网，无需 BeatSaver 账号。
+
+```sh
 astra plugin info beatsaver
-astra plugin disable beatsaver
-astra plugin enable beatsaver
-```
-
-安装和更新会把版本与摘要锁定到当前实例。`plugin remove beatsaver` 移除活动引用并保留历史文件。回退只能指向本机已有且未撤销的版本。若使用带内置 BeatSaver 的兼容宿主，请先按宿主提示核对替换计划。建议从全新精简实例开始。
-
-要从头验证更新，可在空实例依次运行以下命令。升级后地图详情会增加 `data.url`，回退后该字段消失。宿主文件保持不变。
-
-```sh
-astra plugin install beatsaver@1.1.0
-astra plugin update beatsaver@1.2.0
 astra beatsaver info 14ec2
-astra plugin rollback beatsaver --to 1.1.0
-astra beatsaver info 14ec2
+astra plugin rollback beatsaver --to 1.1.0 --dry-run
 ```
 
-[查看发行包](https://github.com/SakuraChiyo0v0/astra-plugins/releases) · [BeatSaver 变更记录](plugins/beatsaver/CHANGELOG.md) · [SDK 协议](sdk/CHANGELOG.md) · [发布与信任说明](docs/release.md)
+按[变更记录](plugins/beatsaver/CHANGELOG.md)，1.2.0 的查询结果新增了 `data.url`。预览不会改变当前版本。
 
-## 离线安装
+### 离线安装
 
-从正式发行版下载 `index.json` 和所需的插件及依赖归档。把两个文件放进同一目录，保留归档原样。将 `--offline` 指向该目录的绝对路径。离线包也需通过签名、适配性、有效期与摘要检查。已见过新版索引的实例会拒绝导入旧索引。
+使用 Astra 完整包解压后的 `plugins` 目录，或从同一正式批次取得 `index.json` 及所需插件和依赖归档。预览与确认都加 `--offline` 并指定同一个绝对路径。离线安装仍会核验签名、有效期、兼容范围和文件摘要。
 
-```sh
-astra plugin install beatsaver@1.2.0 --offline /absolute/path/to/release
-astra plugin doctor beatsaver
-```
+</details>
 
-签名索引用来核验来源与内容，原生插件运行在宿主进程中。请只使用信任的插件。管理功能限本机授权身份。
+**信任边界**　原生插件与宿主共享进程权限，只安装你信任的代码。插件管理限本机所有者。要让远端助手调用插件，还需单独审批和[配置 MCP 权限](https://github.com/SakuraChiyo0v0/astra-cli/blob/master/docs/MCP.md)。
 
 ## 开发
 
-本仓自带版本固定的 SDK 快照、测试工具和模板。构建无需检出 Astra 主仓。
+### 从零创建一个插件
+
+准备 Node.js 24 或更高版本，在本仓根目录执行。仓库自带 [SDK](sdk/) 和[模板](sdk/template/)，构建时无需检出主仓。请用尚未占用的插件名和打包目录。
 
 ```sh
 npm ci --ignore-scripts
-npm run check
-npm run build -- beatsaver
-npm run pack:local -- ./trial --all
-npm run verify:stable
-```
-
-构建输出在 `.artifacts/`。`npm run verify` 用本地重建结果核对仓内最后一份签名索引，修改插件后请先更新版本并按发布流程准备新索引。
-
-### 从零创建一个插件
-
-完成 `npm ci --ignore-scripts` 后，在本仓根目录执行以下命令。先选择未使用的插件名和输出目录。
-
-```sh
 npm run plugin:new -- hello-world
-npm run check
 npm run pack:local -- .artifacts/hello-world-dev hello-world
 ```
 
-`plugin:new` 核对 [SDK 模板](sdk/template) 后生成 `plugins/hello-world/`。`plugin.ts` 定义命令与处理函数，`plugin.json` 声明版本、权限和依赖，`release.json` 声明 SDK 与平台范围，`CHANGELOG.md` 记录这一版的变化。已有目录不会被覆盖。默认示例不使用网络或账号，不修改预设和签名索引。
+脚手架会在 `plugins/hello-world/` 下生成四个文件。示例命令会问候当前调用者，不需要网络或第三方账号。
 
-使用[另行初始化的测试实例](https://github.com/SakuraChiyo0v0/astra-cli/blob/v2.0.0/docs/release-assets.md)。以下 PowerShell 示例中，`$entry` 是测试入口绝对路径，`ASTRA_HOME` 指向它的独立状态目录。请在干净终端先预览。
-
-```powershell
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$env:ASTRA_PLUGIN_INDEX = (Resolve-Path .artifacts/hello-world-dev/index.json).Path
-$preview = node $entry plugin install hello-world --dry-run | ConvertFrom-Json
-if ($LASTEXITCODE -or -not $preview.ok) { throw $preview.error.code }
-$preview.data | ConvertTo-Json -Depth 12
+```text
+hello-world/
+├── plugin.ts       命令定义与处理函数
+├── plugin.json     版本、权限与依赖
+├── release.json    SDK 与平台兼容范围
+└── CHANGELOG.md    版本记录
 ```
 
-确认只有目标插件及一条新增命令、没有额外能力后，再单独执行安装。切回默认索引后，刚安装的本地命令仍能使用。
+<details>
+<summary><strong>在独立测试实例里试装</strong> · PowerShell</summary>
+
+用干净的终端，确认 `$entry` 和 `ASTRA_HOME` 指向新建的测试实例，且此前未设置 `ASTRA_PLUGIN_INDEX`。本地开发索引只用于隔离测试。先预览，检查只有 `hello-world` 一条新增命令，没有额外能力。
+
+```powershell
+$index = (Resolve-Path .artifacts/hello-world-dev/index.json).Path
+try {
+  $env:ASTRA_PLUGIN_INDEX = $index
+  $plan = node $entry plugin install hello-world --dry-run | ConvertFrom-Json
+  if ($LASTEXITCODE -or -not $plan.ok) { throw '请检查插件包和测试实例' }
+  $plan.data | ConvertTo-Json -Depth 12
+} finally {
+  Remove-Item Env:ASTRA_PLUGIN_INDEX
+}
+```
+
+确认后，在同一个终端执行。命令会写入测试实例，安装完成后就可以切回默认索引。
 
 ```powershell
 try {
-  node $entry plugin install hello-world --accept-plan $preview.data.planDigest
-  if ($LASTEXITCODE) { throw '安装失败，请核对计划' }
+  $env:ASTRA_PLUGIN_INDEX = $index
+  node $entry plugin install hello-world --accept-plan $plan.data.planDigest
+  if ($LASTEXITCODE) { throw '安装失败，请重新核对计划' }
 } finally {
   Remove-Item Env:ASTRA_PLUGIN_INDEX
 }
 node $entry hello-world
 ```
 
-本机 owner 会得到 `hello owner`。用 `plugin disable hello-world` 和 `plugin enable hello-world` 验证开关。开发包只用于受信任的隔离实例，不要把本地索引放入生产目录。正式分发另走[稳定通道审核与签发](docs/release.md)。
+</details>
+
+保持示例代码不变，用本机所有者身份运行 `astra hello-world`，会收到下面的结果。
+
+```json
+{"ok":true,"data":{"greeting":"hello owner"}}
+```
+
+修改后运行 `npm run check`。想写一个查询插件，可以从 [BeatSaver](plugins/beatsaver/) 学习命令定义和 HTTP 查询。需要会话、任务或跨插件接口时，先读[原生域的接入限制](docs/domains.md)。本地打包不会更新正式索引。
+
+[SDK 变更记录](sdk/CHANGELOG.md) · [稳定通道审核与签发](docs/release.md) · [宿主插件指南](https://github.com/SakuraChiyo0v0/astra-cli/blob/master/docs/plugins.md)
