@@ -1,6 +1,6 @@
 # Astra 2 原生业务插件
 
-这批插件把原先随 Astra 0.93.0 发布的 25 个业务域拆成 25 个版本独立的包，共保留 300 条命令，其中 293 条公开、7 条隐藏。它们需要 Astra 2.x、Node.js 24 或更高版本及可信域 SDK 1.2。BeatSaver 和 [Bilibili](bilibili.md) 使用各自的入口与能力声明，未计入这 25 个包。身份认证与通用调度仍由宿主管理。
+这批插件把原先随 Astra 0.93.0 发布的 25 个业务域拆成 25 个版本独立的包。当前源码有 304 条命令，其中 297 条公开、7 条隐藏。它们需要 Astra 2.x、Node.js 24 或更高版本及可信域 SDK 1.2。BeatSaver 和 [Bilibili](bilibili.md) 使用各自的入口与能力声明，未计入这 25 个包。身份认证与通用调度仍由宿主管理。
 
 ## 从空实例试用
 
@@ -58,7 +58,7 @@ node $bin plugin enable cloud
 | `media` | 8 | 输入与输出文件、FFmpeg、ffprobe，可选设备插件 |
 | `epic` | 5 | `epic.json` 客户端会话 |
 | `steam` | 20 | `steam-credentials.json`、登录及挂机状态、实例内 `steam-cache` |
-| `vr` | 32 | `vr-session.json` 和二次验证待办 |
+| `vr` | 36 | `vr-session.json` 和二次验证待办；[VRCX-Sakura](#vrcx-sakura) 查询只需同步库读取权限 |
 | `model` | 7 | `civitai.json`、用户指定的模型文件目录 |
 | `quark` | 15 | `quark.json`、索引、整理计划、下载目录 |
 | `cloud` | 10 | `cloud-<id>.json`，挂载已启用的夸克服务 |
@@ -87,6 +87,24 @@ node $bin plugin enable cloud
 3. 直接位于实例根目录的登录凭据与临时登录状态使用宿主的 `writePrivateFile`。Windows 依赖支持访问控制列表的文件系统和系统 PowerShell，Unix 使用 `0600`。如果权限设置失败，操作返回 `PRIVATE_FILE`，原文件保留。不要把令牌、Cookie 或授权码写进日志、计划文件或发布目录。
 4. 停用和卸载前检查订阅、调度与进行中的任务。切换版本前保留旧包及其依赖，有可恢复任务时按宿主提示先处理。插件版本回退不等于数据库或登录状态回滚。回退后重新检查授权和可用命令，必要时从自己保存的备份独立恢复。
 
+## VRCX-Sakura
+
+从 `vr@1.1.0` 起，在本地所有者 CLI 使用以下命令。Astra 实例须已连接 [VRCX-Sakura](https://github.com/SakuraChiyo0v0/VRCX-Sakura) 同步所在的 PostgreSQL 数据库。Astra 需要管理自身状态表，对 Sakura 只需 schema 的 USAGE 和 `vrcx_sakura_dataset.records`、`changes` 的 SELECT 权限。无需登录 VRChat，命令不会请求 VRChat、触发同步或修改 Sakura 数据。默认 SQLite 实例不支持这些查询。
+
+```sh
+astra vr vrcx session --gap 5
+astra vr vrcx visits --limit 10
+astra vr vrcx friend "好友昵称" --limit 10
+astra vr vrcx freshness
+```
+
+所有时间均为 UTC+8。四条命令都支持 `--owner usr_xxx` 指定自己的账号。匹配多个账号时须指定账号，匹配多个好友时须改用好友 ID。查询仅使用当前有效版本，按事件时间排序，补传的旧记录不会排到最新事件之前。
+
+- `session` 取最近 500 次访问，跨午夜连续计算。换图间隔超过 5 分钟时分段，`--gap` 可设为 0 至 1440 分钟。`elapsedMs` 是首尾跨度，`inWorldMs` 合并重叠停留并扣除换图间隔，`lastVisitMs` 是最后一次停留。时长可能包含挂机。最近一段含未知时长或起点可能被窗口截断时仅返回 `incomplete` 和原因。
+- `visits` 返回世界名和进入时间，按正时长推算离开时间。时长未知时 `ms` 和 `end` 均为 `null`。
+- `friend` 返回指定好友的 Online / Offline 事件。昵称按完整名称匹配，忽略大小写。以 `usr_` 开头的输入按 ID 精确查询，可跨改名查找。此命令和 `visits` 默认返回最近 10 条，`--limit` 范围为 1 至 100。
+- `freshness` 分别给出世界进入和好友上下线的事件数、最新事件时间及本次检查时间。一类有更新不能证明另一类已同步。没有匹配记录时返回 `no_matching_records`，不能据此判断是否上线。
+
 ## 开发和验收
 
 `scripts/domain-build.mjs` 只接受本域源码、`domain-sdk/shared` 工具和批准的第三方包。GitHub 内联 Zod，Steam 内联 `steam-user`、`steam-session` 及其随包公钥。与原宿主发布版一致，Steam 插件不提供 VZIP 清单解压能力。其他模块通过白名单绑定或 Node 内置库加载。包里只有 `plugin.json`、`commands.json`、`dist/index.mjs`。
@@ -98,7 +116,7 @@ node scripts/domain-check.mjs cloud quark
 node scripts/domain-check.mjs
 ```
 
-- [命令快照](../tests/domains/surface.json) 按域记录 0.93.0 命令描述的标准化 SHA-256。无上限的 GitHub 参数不序列化为 `null`，闲鱼同步帮助去除了原机器路径与会话数量。调整公开契约时先审核具体差异，再更新对应摘要。
+- [命令快照](../tests/domains/surface.json) 按域记录当前命令描述的标准化 SHA-256。无上限的 GitHub 参数不序列化为 `null`，闲鱼同步帮助去除了原机器路径与会话数量。调整公开契约时先审核具体差异，再更新对应摘要。
 - [构建后回归](../tests/domains/domains.test.ts) 加载真正的单文件入口，核对 25 个域、依赖装配、登录状态、拒绝路径、后台任务和 SDK 声明。媒体测试使用本地替身，Steam 只验证到加载依赖并准备写状态，不发起登录。
 - [业务用例清单](../tests/domains/cases.json) 列出从 0.93.0 迁出的 39 组纯业务用例。它们由 [离线测试入口](../tests/domains/business.test.ts) 加载。只为用例提供明确允许的 SDK 行为，不读取真实会话，不调用外部平台。
 - [归档验收](../scripts/domain-check.mjs) 调用实际发布编译函数，在内存中逐包检查三文件结构、权限、时间、清单和摘要，随后禁用文件访问，仅导入入口。不带参数时输出所有域的摘要，便于在不同 Node 版本和平台比较。该命令不写入发布缓存或线上索引，不能替代宿主端安装、认证和升级验证。

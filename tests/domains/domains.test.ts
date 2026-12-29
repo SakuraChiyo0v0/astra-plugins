@@ -96,11 +96,107 @@ function digest(input: unknown): string {
   return createHash('sha256').update(canonical).digest('hex')
 }
 
-test('25 个域的原生命令、接口和旧版目录逐项一致', async (t) => {
+test('vr vrcx 只读取当前版本，跨午夜合并重叠且保留换图间隔', async (t) => {
+  const { services, load } = isolated(t)
+  let closed = 0
+  const visit = (at: string, ms: number | null) => ({ owners: 1, at: new Date(at), ms })
+  let rows = [
+    visit('2026-01-01T16:10:00Z', 60_000),
+    visit('2026-01-01T16:00:00Z', 60_000),
+    visit('2026-01-01T15:55:00Z', 600_000),
+    visit('2026-01-01T14:00:00Z', null),
+  ]
+  services['db/index']!.openDatabase = async () => ({
+    dialect: { name: 'postgres' },
+    conn: {
+      async query(sql: string) {
+        assert.match(sql, /join vrcx_sakura_dataset.changes using \(key_sha256, revision\)/i)
+        assert.match(sql, /row_json is not null/i)
+        assert.doesNotMatch(sql, /world_name|location_id|display_name/i)
+        return rows
+      },
+      async close() { closed++ },
+    },
+  })
+  const { domain } = await load('vr')
+  const session = async (gap = '5') => (await run(domain, 'vr vrcx session', [], { gap })).data
+  assert.deepEqual(await session(), {
+    status: 'recorded', gapMinutes: 5, visits: 3,
+    start: '2026-01-01T23:55:00.000+08:00', end: '2026-01-02T00:11:00.000+08:00',
+    elapsedMs: 960_000, inWorldMs: 660_000, lastVisitMs: 60_000,
+  })
+  assert.equal((await session('4') as { visits: number }).visits, 1)
+  rows[0]!.ms = 0
+  assert.equal((await session() as { status: string }).status, 'incomplete')
+  rows = Array.from({ length: 501 }, () => visit('2026-01-01T16:00:00Z', 1000))
+  assert.equal((await session() as { status: string }).status, 'incomplete')
+  rows.pop()
+  assert.equal((await session() as { status: string }).status, 'recorded')
+  rows = []
+  assert.deepEqual(await session(), { status: 'no_matching_records' })
+  await assert.rejects(session('-1'), { code: 'INVALID_INPUT' })
+  assert.equal(closed, 6)
+})
+
+test('vr vrcx 限定账号、参数化好友名，拒绝歧义和错误数据库', async (t) => {
+  const { services, load } = isolated(t)
+  const name = "O'Neil"
+  let dialect = 'postgres'
+  let owners = 1, subjects = 1, closed = 0
+  services['db/index']!.openDatabase = async () => ({
+    dialect: { name: dialect },
+    conn: {
+      async query(sql: string, params: unknown[]) {
+        assert.ok(!sql.includes(name) && !sql.includes('usr_a-b'))
+        assert.ok(params.includes(name) && params.includes('usrab_feed_online_offline'))
+        return [{ owners, subjects, at: new Date('2026-01-01T00:00:00Z'), event: 'Offline', location: 'private' }]
+      },
+      async close() { closed++ },
+    },
+  })
+  const { domain } = await load('vr')
+  const friend = () => run(domain, 'vr vrcx friend', [name], { owner: 'usr_a-b' })
+  assert.deepEqual((await friend()).data, [{ at: '2026-01-01T08:00:00.000+08:00', event: 'Offline' }])
+  subjects = 2
+  await assert.rejects(friend(), /好友 ID/)
+  owners = 2
+  await assert.rejects(friend(), /--owner/)
+  dialect = 'sqlite'
+  await assert.rejects(friend(), /PostgreSQL/)
+  await assert.rejects(run(domain, 'vr vrcx visits', [], { limit: '101' }), { code: 'INVALID_INPUT' })
+  assert.equal(closed, 4)
+})
+
+test('vr vrcx 访问不推断未知结束时间，按来源报告覆盖范围，查询错误不泄露原文', async (t) => {
+  const { services, load } = isolated(t)
+  const at = new Date('2026-01-01T16:00:00Z')
+  let failed = false
+  services['db/index']!.openDatabase = async () => ({
+    dialect: { name: 'postgres' },
+    conn: {
+      async query(sql: string) {
+        if (failed) throw new Error('private')
+        if (sql.includes('world_name')) return [{ owners: 1, at, ms: null, world: 'W', location: 'private' }]
+        return [{ owners: 1, at, checked_at: at, stream: 'visits', samples: 3 }]
+      },
+      async close() {},
+    },
+  })
+  const { domain } = await load('vr')
+  const time = '2026-01-02T00:00:00.000+08:00'
+  assert.deepEqual((await run(domain, 'vr vrcx visits')).data, [{ start: time, end: null, world: 'W', ms: null }])
+  assert.deepEqual((await run(domain, 'vr vrcx freshness')).data, {
+    checkedAt: time, visits: { events: 3, latestEvent: time }, friendEvents: null,
+  })
+  failed = true
+  await assert.rejects(run(domain, 'vr vrcx visits'), { code: 'SAKURA_QUERY', message: '读取 Sakura 同步记录失败' })
+})
+
+test('25 个域的原生命令、接口和目录快照逐项一致', async (t) => {
   assert.equal(Object.keys(expected).length, 25)
   assert.equal(
     Object.values(expected).reduce((n, v) => n + v.commands, 0),
-    300,
+    304,
   )
   for (const [name, shape] of Object.entries(expected)) {
     await t.test(name, async (t) => {

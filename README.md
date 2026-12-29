@@ -1,6 +1,6 @@
 # Astra Plugins
 
-[Astra CLI 2.0](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。包含 27 个业务插件和 1 个共享库，共 340 条公开业务命令。安装、升级、禁用和回退独立于宿主版本。需要 Node.js 24 或更高版本。
+[Astra CLI 2.0](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。包含 27 个业务插件和 1 个共享库，共 344 条公开业务命令。安装、升级、禁用和回退独立于宿主版本。需要 Node.js 24 或更高版本。
 
 ## 快速开始
 
@@ -28,6 +28,10 @@ astra plugin enable bili
 原生域与宿主拥有相同的进程权限。只安装自己信任的代码。远端查询默认关闭，管理员可在安装或更新的预览和执行两步加入 `--service-read allow`。仅开放宿主审核过的查询，每个服务账号仍须有精确授权。
 
 [25 个原生域与配置迁移](docs/domains.md) · [Bilibili 的登录、调度和验证](docs/bilibili.md) · [正式签名和发布](docs/release.md)
+
+## VRCX-Sakura
+
+`vr` 插件从 1.1.0 起支持 [Sakura 历史查询](docs/domains.md#vrcx-sakura)。在连接同步库的 Astra 2.x 实例中运行 `astra vr vrcx session` 查看最近一段游玩时长，用 `astra help vr vrcx` 查看全部查询。
 
 ## BeatSaver
 
