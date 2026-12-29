@@ -1,3 +1,4 @@
+import { suggest } from './categories.ts'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -128,33 +129,13 @@ function membership(state: State, id: string) {
   return state.lists.filter(l => l.items.nodes.some(n => n.id === id))
 }
 
-// 按使用场景优先级提出候选。规则只生成待审核草稿，已有列表优先，不能直接写入。
-const categories: [string, RegExp][] = [
-  ['DSH - 插件', /\bdsh\b|deepseek.harness.*plugin/i],
-  ['VRChat 与 VR', /vrchat|\bvrcx\b|openvr|virtual.reality/i],
-  ['哔哩哔哩', /bilibili|哔哩哔哩|b\s*站|bili-sync/i],
-  ['模型网关', /(?:llm|ai|model).{0,12}(gateway|proxy)|模型网关|模型中转|litellm|cli.?proxy.?api|one-api|new-api/i],
-  ['Skill', /\b(skills?|mcp|agent-memory)\b|智能体技能/i],
-  ['阅读与电子书', /ebook|epub|电子书|阅读器|书源/i],
-  ['游戏与工具', /\b(game|gaming|minecraft|steam|lol)\b|游戏|英雄联盟/i],
-  ['机器人与自动化', /\b(automation|n8n|rpa|onebot)\b|astrbot|机器人|自动回复/i],
-  ['浏览器增强', /browser.extension|chrome.extension|webextension|userscript|tampermonkey|油猴/i],
-  ['设计与创作', /image.generation|image.edit|text.to.speech|design.system|3d.editor|生图|白板|绘图/i],
-  ['NAS 与自部署', /self.host|docker|homelab|\bnas\b|webdav|自部署|网盘/i],
-  ['影音娱乐', /\b(music|video|audio|iptv|media-player)\b|音乐|视频|番剧/i],
-  ['AI', /\b(ai|llm|agents?|gpt|rag)\b|大模型|智能体/i],
-  ['开发工具与教程', /\b(cli|sdk|ide|developer|devtools|terminal|framework|tutorial)\b|开发工具|教程/i],
-  ['OpenSoftware', /desktop|electron|tauri|windows|macos|桌面/i],
-]
-
 export function draft(state: State, current: Star[]) {
   const items = current.map(n => {
     const existing = membership(state, n.id).map(l => l.name)
-    const text = [n.nameWithOwner.split('/')[1]?.replaceAll('_', '-'), n.description,
-      ...n.repositoryTopics?.nodes.map(t => t.topic.name) ?? []].join(' ')
-    const primary = existing[0] ?? categories.find(([, pattern]) => pattern.test(text))?.[0] ?? '待分类'
+    const { primary, tags } = suggest(n.nameWithOwner, n.description,
+      n.repositoryTopics?.nodes.map(t => t.topic.name) ?? [], existing)
     const reason = n.isPrivate ? '私有' : n.isArchived ? '归档' : existing.length ? '已入列' : primary === '待分类' ? '待判断' : '规则建议'
-    return { id: n.id, repo: n.nameWithOwner, primary, hold: true, existing, reason }
+    return { id: n.id, repo: n.nameWithOwner, primary, tags, hold: true, existing, reason }
   })
   return { total: items.length, unlisted: items.filter(i => !i.existing.length).length, items,
     plan: { account: state.login, items: items.map(({ id, repo, primary, hold }) => ({ id, repo, primary, hold })) } }

@@ -1,3 +1,4 @@
+import { suggest } from './categories.ts'
 import { currentIdentity } from '../../domain-sdk/host/identity.js'
 import { AstraError, invalidInput } from '../../domain-sdk/host/errors.js'
 import { notify } from '../../domain-sdk/host/notify.js'
@@ -46,8 +47,11 @@ export async function sync(db: Store, get: Get) {
 export function search(library: Library | undefined, query: string, limit: number, days?: number) {
   if (!library) throw new AstraError('GH_NO_LIBRARY', '还没有 Star 索引', { hint: '先执行 astra github library sync' })
   const words = query.toLowerCase().split(/\s+/)
-  const items = library.items.map(p => ({ ...p, categories: classify(p) })).filter(p => {
-    const text = [p.repo, p.summary, p.language, ...p.topics, ...p.categories].join(' ').toLowerCase()
+  const items = library.items.map(p => {
+    const { primary, tags } = suggest(p.repo, p.summary, p.topics)
+    return { ...p, primary, tags, categories: classify(p) }
+  }).filter(p => {
+    const text = [p.repo, p.summary, p.language, ...p.topics, p.primary, ...p.tags, ...p.categories].join(' ').toLowerCase()
     return words.every(w => text.includes(w)) && (!days || (p.pushedAt && Date.parse(p.pushedAt) >= Date.now() - days * 86400000))
   })
   if (days) items.sort((a, b) => b.pushedAt!.localeCompare(a.pushedAt!))

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply, draft, parsePlan, preview, lists, stars } from '../../../plugins/github/lists.ts'
+import { search } from '../../../plugins/github/library.ts'
 
 const login = 'demo'
 const star = { id: 'one', nameWithOwner: 'org/tool', viewerHasStarred: true, isPrivate: false, isArchived: false }
@@ -18,10 +19,43 @@ test('草稿保留原列表，按用途建议，未审核和未知分类均不�
   const d = draft(state, [star, { ...star, id: 'two', nameWithOwner: 'org/bilibili-helper' },
     { ...star, id: 'three', nameWithOwner: 'org/third', repositoryTopics: { nodes: [{ topic: { name: 'vrchat' } }] } },
     { ...star, id: 'four', nameWithOwner: 'org/unknown' }])
-  assert.deepEqual(d.items.map(i => i.primary), ['Pinned', '哔哩哔哩', 'VRChat 与 VR', '待分类'])
+  assert.deepEqual(d.items.map(i => i.primary), ['Pinned', '影音阅读', '游戏与 VR', '待分类'])
   assert.equal(d.unlisted, 3)
   assert.equal(preview(state, [], parsePlan(d.plan)).hold, 4)
   assert.throws(() => parsePlan({ account: login, items: [{ ...row, primary: '待分类' }] }))
+})
+
+test('新收藏按大类建议，细分标签不进入写入方案', () => {
+  const samples = [
+    ['dsh-plugin', 'AI'], ['skills', 'AI'], ['llm-gateway', 'AI'], ['agent', 'AI'],
+    ['nas', '开发与部署'], ['n8n', '开发与部署'], ['sdk', '开发与部署'],
+    ['desktop', '实用软件'], ['chrome-extension', '实用软件'], ['image-generation', '实用软件'],
+    ['bilibili', '影音阅读'], ['music', '影音阅读'], ['ebook', '影音阅读'],
+    ['steam', '游戏与 VR'], ['vrchat', '游戏与 VR'],
+  ]
+  const d = draft(state, samples.map(([repo], i) => ({ ...star, id: String(i), nameWithOwner: 'org/' + repo })))
+  assert.deepEqual(d.items.map(i => i.primary), samples.map(s => s[1]))
+  assert.ok(d.items[0]!.tags.includes('DSH - 插件'))
+  assert.ok(parsePlan(d.plan).items.every(i => i.hold && !('tags' in i)))
+})
+
+test('本地搜索支持大类和细分标签组合，原分类继续可查', () => {
+  const library = { syncedAt: '2026-01-01', items: [{
+    id: 1, repo: 'demo/watch', url: '', summary: 'bilibili chrome-extension',
+    topics: [], language: null, stars: 1, pushedAt: null, archived: false, private: false,
+  }] }
+  assert.equal(search(library, '影音阅读 哔哩哔哩 浏览器增强', 5).total, 1)
+  assert.equal(search(library, '浏览器扩展', 5).total, 1)
+  assert.equal(search(library, '开发与部署', 5).total, 0)
+})
+
+test('已有小类折叠到大类，保留原归属和手动维护的个人列表', () => {
+  for (const [name, primary] of [['Skill', 'AI'], ['OpenSoftware', '实用软件'], ['SakuraRepo', 'SakuraRepo']] as const) {
+    const result = draft({ login, lists: [{ ...old, name }] }, [star])
+    assert.equal(result.items[0]!.primary, primary)
+    assert.deepEqual(result.items[0]!.existing, [name])
+    assert.equal(result.items[0]!.hold, true)
+  }
 })
 
 test('新建公开列表只包含获准项目，部分写入不能报告成功', async () => {
