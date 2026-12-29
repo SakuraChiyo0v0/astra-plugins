@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "bili-music-sync",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.2.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [],
+  "dependencies": {
+    "bili": "^1.0.0",
+    "music": "^1.0.0",
+    "llm": "^1.0.0"
+  },
+  "calls": [
+    "bili collection",
+    "bili info",
+    "llm chat",
+    "music search"
+  ],
+  "state": true,
+  "hooks": []
+}

@@ -26,9 +26,13 @@ const config = z.array(z.object({
   choices:z.array(z.string().min(1).max(128)).nonempty().max(64).optional(),
   rule:z.enum(['absolute','directoryName','epub']).optional(),
 }).strict()).nonempty().max(64).optional()
+const commandNames = z.array(z.string().max(96).regex(/^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$/))
+    .nonempty().max(32).refine(v=>new Set(v).size===v.length).optional()
 const manifest = z.object({
   schemaVersion:z.literal(1), kind:z.literal('native'), apiVersion:z.literal(1), id, version, requires,
   capabilities, dependencies:z.record(id,range), optionalDependencies:z.record(id,range).optional(),
+  calls:commandNames, exposes:commandNames,
+  state:z.literal(true).optional(),
   config, hooks:z.array(z.enum(['worker','domain'])).max(1),
   exports:z.array(z.string().regex(/^[a-z][A-Za-z0-9_]{0,63}$/)).nonempty().max(32).optional(),
   entry:z.literal('dist/index.mjs'), commands:z.literal('commands.json'),
@@ -54,6 +58,11 @@ export function manifests() {
       new Set(meta.config?.map(k=>k.key)).size!==(meta.config?.length??0) || Object.keys(meta.optionalDependencies??{}).some(k=>Object.hasOwn(meta.dependencies,k))) {
       throw new Error('受控域声明不一致：'+name)
     }
+    if (meta.exposes && (meta.hooks.length || meta.calls || meta.state || meta.exports))
+      throw new Error('开放命令的插件不能转授其他能力：'+name)
+    if ((meta.calls || meta.state) && (meta.hooks.length || meta.exports ||
+        meta.calls?.some(c=>!Object.hasOwn(meta.dependencies,c.split(' ')[0]))))
+      throw new Error('组合插件必须使用直接依赖的命令：'+name)
     all.set(name,meta)
   }
   const done = new Set()
@@ -103,6 +112,8 @@ async function buildNative(name,dir,meta) {
     return c
   })
   if ((!commands.length && !meta.exports) || commands.length>256 || Object.keys(plugin.handlers).length !== commands.length) throw new Error('错误的命令数量')
+  if (meta.exposes?.some(call=>!commands.some(c=>[name,...c.path].join(' ')===call)))
+    throw new Error('开放命令必须属于当前插件：'+name)
   const names = Object.keys(plugin.library ?? {}).sort()
   if(!meta.hooks.includes('worker') && plugin.worker!==undefined) throw new Error('未声明的任务处理器')
   if (JSON.stringify(names)!==JSON.stringify([...(meta.exports ?? [])].sort()) ||

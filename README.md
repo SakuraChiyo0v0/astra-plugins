@@ -12,7 +12,9 @@
 
 # Astra Plugins
 
-[Astra CLI](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。这里有 **27 个业务插件、1 个共享库、344 条公开命令**。每个包独立发版，可以单独安装、停用、升级和回退。
+[Astra CLI](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。这里有 **28 个业务插件、1 个共享库、350 条公开命令**。每个包独立发版，可以单独安装、停用、升级和回退。
+
+可单独安装的 [B 站音乐收藏同步](docs/bili-music-sync.md)，需要 Astra 2.2 和 SDK 1.3。现有预设不自动启用此功能。
 
 ## 快速开始
 
@@ -46,6 +48,7 @@ astra bili info BV1GJ411x7h7
 | 你想做什么 | 按需选装 |
 | --- | --- |
 | 找视频、看收藏、处理本地媒体 | [bili](plugins/bili/) · [douyin](plugins/douyin/) · [media](plugins/media/) |
+| 识别 B 站音乐收藏并关联曲目 | [bili-music-sync](docs/bili-music-sync.md) |
 | 管理曲库、歌单与听歌记录 | [music](plugins/music/) |
 | 查游戏库、价格、战绩和谱面 | [steam](plugins/steam/) · [epic](plugins/epic/) · [lol](plugins/lol/) · [beatsaver](plugins/beatsaver/) |
 | 找 VRChat 世界、看社区动态 | [vr](plugins/vr/) · [heybox](plugins/heybox/) · [hupu](plugins/hupu/) · [x](plugins/x/) |
@@ -69,7 +72,7 @@ astra plugin install --preset video --dry-run
 | `video` | 3 | B 站、分 P 与画质库、本地媒体工具 |
 | `desktop` | 11 | 桌面常用的影音、游戏、VRChat 和设备管理 |
 | `nas` | 12 | 网盘、媒体、阅读和归档 |
-| `full` | 28 | 所有业务插件与共享库 |
+| `full` | 28 | 兼容原有业务域与共享库，不含可选的收藏同步 |
 
 [查看预设清单](registry/stable-presets.json) · [B 站账号和订阅](docs/bilibili.md) · [原生插件与数据迁移](docs/domains.md)
 

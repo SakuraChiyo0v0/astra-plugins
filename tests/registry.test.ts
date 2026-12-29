@@ -34,7 +34,7 @@ test('签名之前检查发布次序、兼容范围及依赖撤销', async()=>{
 })
 
 test('SDK、模板和插件均可脱离宿主构建，产物可重现',async()=>{
-  assert.equal(sdkCheck(),'1.2.0')
+  assert.equal(sdkCheck(),'1.3.0')
   assert.deepEqual((await invoke(template,'root')).data,{greeting:'hello owner'})
   for (const name of manifests().keys()) {
     const a = await compile(name), b = await compile(name)
