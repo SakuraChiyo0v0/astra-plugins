@@ -1,6 +1,6 @@
 // 本地开发索引只含显式选择的包和它们的依赖。不会改动签名索引或发布缓存。
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { compile, manifests, json } from './build.mjs'
 
 const [directory, ...requested] = process.argv.slice(2)
@@ -27,6 +27,7 @@ const results = []
 for (const id of [...selected].sort()) results.push(await compile(id))
 const packages = results.map(({ ref: { id, version, sha256, requires } }) => ({ id, version, sha256, requires }))
 const root = resolve(directory)
+mkdirSync(dirname(root), { recursive: true })
 mkdirSync(root)
 for (const item of results) writeFileSync(join(root, item.file), item.bytes, { flag: 'wx' })
 const index = join(root, 'index.json')

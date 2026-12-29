@@ -89,4 +89,40 @@ npm run pack:local -- ./trial --all
 npm run verify:stable
 ```
 
-构建输出在 `.artifacts/`。`npm run verify` 用本地重建结果核对仓内最后一份签名索引，修改插件后请先更新版本并按发布流程准备新索引。编写新插件可从 [SDK 模板](sdk/template) 开始。
+构建输出在 `.artifacts/`。`npm run verify` 用本地重建结果核对仓内最后一份签名索引，修改插件后请先更新版本并按发布流程准备新索引。
+
+### 从零创建一个插件
+
+完成 `npm ci --ignore-scripts` 后，在本仓根目录执行以下命令。先选择未使用的插件名和输出目录。
+
+```sh
+npm run plugin:new -- hello-world
+npm run check
+npm run pack:local -- .artifacts/hello-world-dev hello-world
+```
+
+`plugin:new` 核对 [SDK 模板](sdk/template) 后生成 `plugins/hello-world/`。`plugin.ts` 定义命令与处理函数，`plugin.json` 声明版本、权限和依赖，`release.json` 声明 SDK 与平台范围，`CHANGELOG.md` 记录这一版的变化。已有目录不会被覆盖。默认示例不使用网络或账号，不修改预设和签名索引。
+
+使用[另行初始化的测试实例](https://github.com/SakuraChiyo0v0/astra-cli/blob/v2.0.0/docs/release-assets.md)。以下 PowerShell 示例中，`$entry` 是测试入口绝对路径，`ASTRA_HOME` 指向它的独立状态目录。请在干净终端先预览。
+
+```powershell
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$env:ASTRA_PLUGIN_INDEX = (Resolve-Path .artifacts/hello-world-dev/index.json).Path
+$preview = node $entry plugin install hello-world --dry-run | ConvertFrom-Json
+if ($LASTEXITCODE -or -not $preview.ok) { throw $preview.error.code }
+$preview.data | ConvertTo-Json -Depth 12
+```
+
+确认只有目标插件及一条新增命令、没有额外能力后，再单独执行安装。切回默认索引后，刚安装的本地命令仍能使用。
+
+```powershell
+try {
+  node $entry plugin install hello-world --accept-plan $preview.data.planDigest
+  if ($LASTEXITCODE) { throw '安装失败，请核对计划' }
+} finally {
+  Remove-Item Env:ASTRA_PLUGIN_INDEX
+}
+node $entry hello-world
+```
+
+本机 owner 会得到 `hello owner`。用 `plugin disable hello-world` 和 `plugin enable hello-world` 验证开关。开发包只用于受信任的隔离实例，不要把本地索引放入生产目录。正式分发另走[稳定通道审核与签发](docs/release.md)。
