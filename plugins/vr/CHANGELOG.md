@@ -1,5 +1,9 @@
 # vr
 
+## 2.0.0
+
+移除全部四条 Sakura 查询和数据库读取实现。查询同步历史请单独安装 [vrcx](../../docs/vrcx.md)，使用 Astra 2.3 或以上版本并审批表权限。
+
 ## 1.1.0
 
 新增 [VRCX-Sakura 历史查询](../../docs/domains.md#vrcx-sakura)：最近一段游玩、世界访问、好友上下线和两类事件的更新时间。沿用实例的 PostgreSQL 连接，仅限本地使用。

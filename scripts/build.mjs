@@ -30,6 +30,8 @@ const commandNames = z.array(z.string().max(96).regex(/^[a-z][a-z0-9-]*( [a-z][a
     .nonempty().max(32).refine(v=>new Set(v).size===v.length).optional()
 const manifest = z.object({
   schemaVersion:z.literal(1), kind:z.literal('native'), apiVersion:z.literal(1), id, version, requires,
+  permissions:z.array(z.string().regex(/^database[.]read:(?!pg_|information_schema[.])[a-z][a-z0-9_]{0,62}[.][a-z][a-z0-9_]{0,62}$/))
+    .min(1).max(16).refine(v => new Set(v).size === v.length).optional(),
   capabilities, dependencies:z.record(id,range), optionalDependencies:z.record(id,range).optional(),
   calls:commandNames, exposes:commandNames,
   state:z.literal(true).optional(),
@@ -51,6 +53,8 @@ export function manifests() {
     const name = id.parse(d.name)
     const meta = manifest.parse(json('plugins/'+name+'/plugin.json'))
     if (name !== meta.id) throw new Error('目录与 id 不一致')
+    if (meta.permissions && (meta.calls || meta.exposes || meta.state || meta.capabilities.length || meta.hooks.length || meta.exports || Object.keys(meta.dependencies).length))
+      throw new Error('数据库读取插件只允许独立命令：'+name)
     const isDomain = meta.hooks.includes('domain')
     if (isDomain !== meta.capabilities.includes('domain') || (isDomain && (meta.capabilities.length!==1 || meta.exports)) ||
       (!isDomain && (meta.config || meta.optionalDependencies)) ||
@@ -71,6 +75,7 @@ export function manifests() {
     if (chain.includes(name)) throw new Error('循环依赖：'+[...chain,name].join(' → '))
     for (const [dep, spec] of Object.entries({...all.get(name).dependencies,...all.get(name).optionalDependencies})) {
       if (!all.has(dep) || !semver.satisfies(all.get(dep).version,spec)) throw new Error('依赖不满足：'+dep)
+      if (all.get(dep).permissions) throw new Error('数据库读取插件不能作为依赖：'+dep)
       visit(dep,[...chain,name])
     }
     done.add(name)

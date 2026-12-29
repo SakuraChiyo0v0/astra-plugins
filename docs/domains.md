@@ -1,6 +1,6 @@
 # Astra 2 原生业务插件
 
-这批插件把原先随 Astra 0.93.0 发布的 25 个业务域拆成 25 个版本独立的包。当前源码有 304 条命令，其中 297 条公开、7 条隐藏。它们需要 Astra 2.x、Node.js 24 或更高版本及可信域 SDK 1.2。BeatSaver 和 [Bilibili](bilibili.md) 使用各自的入口与能力声明，未计入这 25 个包。身份认证与通用调度仍由宿主管理。
+这批插件把原先随 Astra 0.93.0 发布的 25 个业务域拆成 25 个版本独立的包。当前源码有 300 条命令，其中 293 条公开、7 条隐藏。它们需要 Astra 2.x、Node.js 24 或更高版本及可信域 SDK 1.2。BeatSaver 和 [Bilibili](bilibili.md) 使用各自的入口与能力声明，未计入这 25 个包。身份认证与通用调度仍由宿主管理。
 
 ## 从空实例试用
 
@@ -58,7 +58,7 @@ node $bin plugin enable cloud
 | `media` | 8 | 输入与输出文件、FFmpeg、ffprobe，可选设备插件 |
 | `epic` | 5 | `epic.json` 客户端会话 |
 | `steam` | 20 | `steam-credentials.json`、登录及挂机状态、实例内 `steam-cache` |
-| `vr` | 36 | `vr-session.json` 和二次验证待办；[VRCX-Sakura](#vrcx-sakura) 查询只需同步库读取权限 |
+| `vr` | 32 | `vr-session.json` 和二次验证待办 |
 | `model` | 7 | `civitai.json`、用户指定的模型文件目录 |
 | `quark` | 15 | `quark.json`、索引、整理计划、下载目录 |
 | `cloud` | 10 | `cloud-<id>.json`，挂载已启用的夸克服务 |
@@ -89,21 +89,7 @@ node $bin plugin enable cloud
 
 ## VRCX-Sakura
 
-从 `vr@1.1.0` 起，在本地所有者 CLI 使用以下命令。Astra 实例须已连接 [VRCX-Sakura](https://github.com/SakuraChiyo0v0/VRCX-Sakura) 同步所在的 PostgreSQL 数据库。Astra 需要管理自身状态表，对 Sakura 只需 schema 的 USAGE 和 `vrcx_sakura_dataset.records`、`changes` 的 SELECT 权限。无需登录 VRChat，命令不会请求 VRChat、触发同步或修改 Sakura 数据。默认 SQLite 实例不支持这些查询。
-
-```sh
-astra vr vrcx session --gap 5
-astra vr vrcx visits --limit 10
-astra vr vrcx friend "好友昵称" --limit 10
-astra vr vrcx freshness
-```
-
-所有时间均为 UTC+8。四条命令都支持 `--owner usr_xxx` 指定自己的账号。匹配多个账号时须指定账号，匹配多个好友时须改用好友 ID。查询仅使用当前有效版本，按事件时间排序，补传的旧记录不会排到最新事件之前。
-
-- `session` 取最近 500 次访问，跨午夜连续计算。换图间隔超过 5 分钟时分段，`--gap` 可设为 0 至 1440 分钟。`elapsedMs` 是首尾跨度，`inWorldMs` 合并重叠停留并扣除换图间隔，`lastVisitMs` 是最后一次停留。时长可能包含挂机。最近一段含未知时长或起点可能被窗口截断时仅返回 `incomplete` 和原因。
-- `visits` 返回世界名和进入时间，按正时长推算离开时间。时长未知时 `ms` 和 `end` 均为 `null`。
-- `friend` 返回指定好友的 Online / Offline 事件。昵称按完整名称匹配，忽略大小写。以 `usr_` 开头的输入按 ID 精确查询，可跨改名查找。此命令和 `visits` 默认返回最近 10 条，`--limit` 范围为 1 至 100。
-- `freshness` 分别给出世界进入和好友上下线的事件数、最新事件时间及本次检查时间。一类有更新不能证明另一类已同步。没有匹配记录时返回 `no_matching_records`，不能据此判断是否上线。
+[独立的 vrcx 插件](vrcx.md) 负责查询游玩记录和好友上下线历史。它不依赖 VRChat 登录或 `vr` 插件。安装时需单独审批两张 PostgreSQL 表的读取权限。
 
 ## 开发和验收
 

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "vrcx",
+  "version": "1.0.0",
+  "kind": "native",
+  "apiVersion": 1,
+  "requires": {
+    "astra": ">=2.3.0 <3",
+    "node": ">=24"
+  },
+  "entry": "dist/index.mjs",
+  "commands": "commands.json",
+  "capabilities": [],
+  "dependencies": {},
+  "hooks": [],
+  "permissions": [
+    "database.read:vrcx_sakura_dataset.records",
+    "database.read:vrcx_sakura_dataset.changes"
+  ]
+}

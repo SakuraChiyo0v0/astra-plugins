@@ -9,7 +9,6 @@ import { clearPending, consume, prepare, readPending } from '../../domain-sdk/ho
 import { audited } from '../../domain-sdk/host/audit.js'
 import * as api from './data.ts'
 import * as actions from './actions.ts'
-import { vrcxCommands } from './vrcx.ts'
 import {
   clearPending as clearTwoFactor, clearSession, currentUser, loadSession, login, logout,
   readPending as readTwoFactorPending, submitTwoFactor,
@@ -805,5 +804,4 @@ export const vrCommands: Command[] = [
   avatarSelectCmd, avatarFallbackCmd,
   systemCmd, permissionsCmd,
   groupInfoCmd, groupMemberCmd, groupJoinCmd, groupLeaveCmd,
-  ...vrcxCommands,
 ]
