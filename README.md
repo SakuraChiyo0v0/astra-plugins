@@ -131,8 +131,24 @@ astra plugin rollback beatsaver --to 1.1.0 --dry-run
 ```sh
 npm ci --ignore-scripts
 npm run plugin:new -- hello-world
-npm run pack:local -- .artifacts/hello-world-dev hello-world
+npm run dev -- hello-world
+npm run test:plugin -- hello-world
 ```
+
+修改 `plugins/hello-world/plugin.ts` 后重跑 `npm run dev -- hello-world` 即可看到结果。终端输出包含 `mock: true` 和 `result`。想试现有插件，也可直接运行下面两条命令。
+
+```sh
+npm run dev -- vrcx session
+npm run dev -- vrcx --fixture session session --gap 1
+```
+
+第一条读取 [session.json](plugins/vrcx/fixtures/session.json)，不需要宿主或 PostgreSQL。两次访问间隔 2 分钟，默认合并后跨度 17 分钟、停留 15 分钟。第二条把切分阈值调为 1 分钟，只统计最近 5 分钟。只给出插件名时会执行根命令，没有根命令则列出可用命令。
+
+模拟文件放到 `plugins/<id>/fixtures/`。默认把子命令用短横线连接作为文件名，根命令使用 `default.json`，也可用 `--fixture <不带扩展名的文件名>`。可用字段包括按 URL 给出响应的 `http`、按命令名给出结果的 `calls`、初始 `state` 及 `database.results` 和 `database.checkedAt`。只用合成数据。缺少 HTTP 响应时 SDK 会停止，状态只存在于这次模拟中。
+
+`test:plugin` 校验构建并运行 `tests/<id>.test.ts` 或 `plugins/<id>/plugin.test.ts`，原生域还运行共享业务测试。找不到专属用例时会明确说明。原生域、后台任务和库的真实运行需要完整宿主。开发脚本使用临时用户目录和精简环境，仍会执行仓库内的代码，只用于可信源码。
+
+使用配套的 Astra CLI 2.4.0 和本机文件 owner 时，也可以在仓库根目录运行 `astra plugin new hello-world`、`astra plugin dev hello-world`、`astra plugin test hello-world`。向插件传递自己的选项可用 `astra plugin dev vrcx -- session --gap 1`。
 
 脚手架会在 `plugins/hello-world/` 下生成四个文件。示例命令会问候当前调用者，不需要网络或第三方账号。
 
@@ -144,8 +160,42 @@ hello-world/
 └── CHANGELOG.md    版本记录
 ```
 
+### 让助手使用新插件
+
+新模板要求宿主 2.4.0 以上、3.0 以下，默认仅供本机使用。要让助手发现示例命令，用以下三条命令即可在本仓生成并检查声明。
+
+```sh
+npm run plugin:new -- fieldnote --assistant public
+npm run dev -- fieldnote
+npm run test:plugin -- fieldnote
+```
+
+第一条会在 `plugins/fieldnote/plugin.json` 中写入 `"assistant": { "public": ["fieldnote"] }`。模拟和测试结果会列出声明。改成多条子命令后，将根命令替换为 `plugin.ts` 中定义的完整名称，只保留需要的分类。例如下面是三个已实现命令的清单片段。
+
+```json
+{
+  "requires": { "astra": ">=2.4.0 <3", "node": ">=24" },
+  "assistant": {
+    "public": ["fieldnote lookup"],
+    "personal": ["fieldnote saved"],
+    "execute": ["fieldnote publish"]
+  }
+}
+```
+
+- `public` 用于公开查询，`personal` 用于个人查询，`execute` 用于可能写入的前台操作。每项命令只能属于一个分类。未列出的命令保留在本机。清单使用空格分隔命令名，配对时用点号，例如 `fieldnote.saved`。
+- 普通命令可以使用 `http` 和自己声明的参数。受限查询会把可用长选项显示在 `astra_help`。构建器和宿主分别检查命令归属、用途、凭据入口和已知写入选项。原生域、数据库、后台任务、跨插件调用、独立状态、宿主配置和库导出仍使用各自的契约。声明不隔离原生代码，作者应核查实际行为与依赖。
+- 向已发布的插件添加声明时要提升包版本并更新变更记录。无需修改 SDK 快照或宿主命令表。新包经官方 stable 签名后才可供助手使用，本地打包只用于开发。批准查询时使用 `astra plugin install fieldnote --service-read allow`。在已配置服务名单的实例用本机 owner 执行 `astra mcp pair laptop personal --only fieldnote.saved`。如果只创建了上面的根命令，则用 `astra mcp pair laptop public --only fieldnote`。
+- `execute` 必须使用独立账号并点名具体命令。现有设备不会自动获得新命令，改变用途需要重新授权。配对、撤销和交付方式见配套宿主 `docs/MCP.md`。
+
 <details>
 <summary><strong>在独立测试实例里试装</strong> · PowerShell</summary>
+
+需要验证真实宿主安装时再生成本地索引。
+
+```sh
+npm run pack:local -- .artifacts/hello-world-dev hello-world
+```
 
 用干净的终端，确认 `$entry` 和 `ASTRA_HOME` 指向新建的测试实例，且此前未设置 `ASTRA_PLUGIN_INDEX`。本地开发索引只用于隔离测试。先预览，检查只有 `hello-world` 一条新增命令，没有额外能力。
 

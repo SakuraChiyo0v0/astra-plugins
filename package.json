@@ -11,6 +11,8 @@
     "check": "npm run typecheck && npm test",
     "build": "node scripts/build.mjs",
     "plugin:new": "node scripts/create-plugin.mjs",
+    "dev": "node scripts/dev.mjs run",
+    "test:plugin": "node scripts/dev.mjs test",
     "pack:local": "node scripts/pack-local.mjs",
     "prepare:index": "node scripts/registry.mjs prepare",
     "prepare:stable": "node scripts/stable.mjs prepare",

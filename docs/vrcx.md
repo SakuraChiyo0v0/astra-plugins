@@ -2,6 +2,10 @@
 
 独立的 `vrcx` 插件只查询已经同步到 PostgreSQL 的记录，无需安装 `vr`。它不会启动同步、采集游戏数据或修改记录。使用旧版 `vr` 的实例可将其升级至 2.0，再单独安装 `vrcx`。
 
+## 先试算一次
+
+在安装了依赖的插件仓根目录运行 `npm run dev -- vrcx session`。使用两条[合成访问记录](../plugins/vrcx/fixtures/session.json)，无需授权或连接数据库。默认跨度 17 分钟，实际停留合计 15 分钟。用 `npm run dev -- vrcx session --gap 1` 可试算分段后的结果。
+
 ## 先看需要批准什么
 
 `plugin.json` 申请以下两张表的读取权限。宿主按包审批，授权范围是两张表的**所有行和列**，包括其他账号与其他类型的历史记录。`--owner` 只筛选查询结果。原生插件和 Astra 在同一个进程中运行，请先核对包来源和代码。
@@ -27,6 +31,12 @@ astra plugin info vrcx
 ```
 
 `permissionsApproved` 为 `true` 表示当前包已获授权。执行 `astra plugin disable vrcx` 即撤销审批。重新启用、换包和回退到需要表权限的版本时需重新确认。
+
+## 可选的助手查询
+
+配套的 Astra CLI 2.4.0 支持正式签名包的无参数 `vrcx session` 摘要。安装时需单独核对 `--service-read allow`，再由本机文件 owner 用 `astra plugin access desktop personal --only vrcx.session --dry-run` 预览服务授权。把 `desktop` 换成实际的服务名。若是新设备，可在启用 `@paired` 的服务上用 `astra mcp pair laptop personal --only vrcx.session` 一次确认用途和配对令牌。
+
+服务只能取得默认间隔下最近一段游玩的统计或数据不完整提示。多账号时拒绝计算，指定账号、改间隔、好友、访问明细和新鲜度均限本机。2.3.x 的四条查询都限本机。
 
 ## 常用查询
 

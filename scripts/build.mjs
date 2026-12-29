@@ -34,11 +34,38 @@ const manifest = z.object({
     .min(1).max(16).refine(v => new Set(v).size === v.length).optional(),
   capabilities, dependencies:z.record(id,range), optionalDependencies:z.record(id,range).optional(),
   calls:commandNames, exposes:commandNames,
+  assistant:z.object({public:commandNames,personal:commandNames,execute:commandNames}).strict().optional(),
   state:z.literal(true).optional(),
   config, hooks:z.array(z.enum(['worker','domain'])).max(1),
   exports:z.array(z.string().regex(/^[a-z][A-Za-z0-9_]{0,63}$/)).nonempty().max(32).optional(),
   entry:z.literal('dist/index.mjs'), commands:z.literal('commands.json'),
 }).strict()
+
+// 与宿主的 plugin.json 规则一致。这里提前报错，实际安装时宿主重新独立核对。
+const privateField = /(^|-)(login|logout|auth|token|cookie|password|secret|api-key|worker)(-|$)/
+const nativeDomains = new Set([
+  'music','media','epic','steam','vr','model','quark','cloud','pixiv','jm','douyin','lol','heybox',
+  'hupu','llm','device','x','novel','comic','archive','mail','weather','xianyu','booth','github','bili','bili-media',
+])
+export function validateAssistant(meta, commands) {
+  if (!meta.assistant) return
+  const min=semver.minVersion(meta.requires.astra)
+  if (!min || semver.lt(min,'2.4.0') || meta.permissions || meta.hooks.length || meta.calls ||
+      meta.exposes || meta.exports || meta.state || meta.config || meta.capabilities.some(c=>c!=='http') ||
+      nativeDomains.has(meta.id))
+    throw new Error('assistant 仅供最低宿主为 2.4.0 或以上的普通命令插件使用')
+  const seen=new Set()
+  const writes=new Set(['download','out','notify','force','apply','save','upload','sync'])
+  for(const [purpose,names] of Object.entries(meta.assistant)) for(const full of names) {
+    const cmd=commands.find(c=>[meta.id,...c.path].join(' ')===full)
+    if(!cmd || cmd.hidden || cmd.localOnly || seen.has(full) || full.length>80 ||
+       [meta.id,...cmd.path,...Object.keys(cmd.options)].some(p=>privateField.test(p)) ||
+       (purpose!=='execute' && Object.keys(cmd.options).some(k=>writes.has(k))))
+      throw new Error('助手命令限本插件内 80 字符以内的非凭据命令，须用途唯一且查询不带写入选项：'+full)
+    seen.add(full)
+  }
+  if(!seen.size) throw new Error('assistant 需要至少一条明确的命令')
+}
 
 export function sdkCheck() {
   for (const [file, hash] of Object.entries(json('sdk/SHA256.json'))) {
@@ -147,6 +174,7 @@ export async function compile(name) {
   if (!semver.satisfies(sdkCheck(),support.sdk)) throw new Error('SDK 版本不支持')
   if (!readFileSync(dir+'/CHANGELOG.md','utf8').includes('## '+meta.version+'\n')) throw new Error('缺少变更记录')
   const {source,commands} = meta.hooks.includes('domain') ? await domainFactory(name) : await buildNative(name,dir,meta)
+  validateAssistant(meta,commands)
   const description = Buffer.from(JSON.stringify(commands))
   if (source.length>4194304 || description.length>524288 || Buffer.byteLength(JSON.stringify(meta))>16384) throw new Error('文件超限')
   const stream = pack()
