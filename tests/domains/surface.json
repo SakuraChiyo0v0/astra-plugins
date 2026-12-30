@@ -107,7 +107,7 @@
   "vr": {
     "commands": 38,
     "hidden": 0,
-    "sha256": "3dac5e1e81ddeacdf33b677ca8efe9dd90e7516406aafdc7c374b5fd897bf3b3"
+    "sha256": "ac968392b10b0b221b12bb2f95af40f1a54502890bee08916ce68c032b8b086b"
   },
   "weather": {
     "commands": 1,

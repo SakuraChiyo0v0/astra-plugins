@@ -815,9 +815,12 @@ const usersSearch: Command = {
 }
 const userInfo: Command = {
   name:'vr user', summary:'查看指定用户的可见资料、简介和个人链接',
-  usage:'astra vr user <usr_xxx>', minArgs:1, maxArgs:1,
+  usage:'astra vr user <用户ID>', minArgs:1, maxArgs:1,
   async run({positionals,signal}) {
-    return {data:profile(await getJson<Profile>('/users/'+id(positionals[0]!,'usr'),{cookie:signedIn().cookie,signal}))}
+    // 早期账号可能使用区分大小写的短 ID，仅在只读资料查询中接受。
+    const raw = positionals[0]!
+    const userId = /^[A-Za-z0-9]{10}$/.test(raw) ? raw : id(raw, 'usr')
+    return {data:profile(await getJson<Profile>('/users/'+userId,{cookie:signedIn().cookie,signal}))}
   },
 }
 

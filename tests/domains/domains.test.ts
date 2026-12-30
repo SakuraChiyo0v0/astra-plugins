@@ -502,13 +502,22 @@ test('VR 玩家查询及确认操作只使用预览参数，资料并发修改�
       return Response.json({instanceId:'42~region(jp)'})
     }
     if(path==='/auth/user') return Response.json(me)
-    if(path==='/users') return Response.json([{id:'usr_a',displayName:'A'},{id:'usr_b',displayName:'A'}])
+    if(path==='/users') return Response.json([{id:'usr_a',displayName:'A'},{id:'5XaB7YZabc',displayName:'A'}])
+    if(path==='/users/5XaB7YZabc') return Response.json({...me,id:'5XaB7YZabc',email:'not-public'})
     if(path==='/users/usr_a') return Response.json({...me,id:'usr_a',email:'not-public'})
     throw Error('unexpected URL')
   }
   const {domain}=await load('vr')
   const call=(name:string,args:string[]=[],values:CommandContext['values']={})=>run(domain,'vr '+name,args,values)
-  assert.equal(((await call('users search',['A'])).data as {users:unknown[]}).users.length,2)
+  const {users}=(await call('users search',['A'])).data as {users:{id:string}[]}
+  assert.equal(users.length,2)
+  const short=users[1]!.id
+  const info=(await call('user',[short])).data as {id:string}
+  assert.equal(info.id,'5XaB7YZabc')
+  assert.equal('email' in info,false)
+  for(const bad of ['123456789','12345678901','abcdef/ghi','abc?defghi','abc#defghi','abc%2Fdefg','wrld_abcde'])
+    await assert.rejects(call('user',[bad]),{code:'INVALID_INPUT'})
+  await assert.rejects(call('invites request',[short]),{code:'INVALID_INPUT'})
   assert.equal('email' in ((await call('user',['usr_a'])).data as object),false)
   const link=((await call('instance link',['wrld_a:5~region(jp)'])).data as {url:string}).url
   assert.equal(new URL(link).searchParams.get('instanceId'),'5~region(jp)')
