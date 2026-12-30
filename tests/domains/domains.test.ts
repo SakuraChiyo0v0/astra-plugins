@@ -106,7 +106,7 @@ test('25 个域的原生命令、接口和目录快照逐项一致', async (t) =
   assert.equal(Object.keys(expected).length, 25)
   assert.equal(
     Object.values(expected).reduce((n, v) => n + v.commands, 0),
-    300,
+    306,
   )
   for (const [name, shape] of Object.entries(expected)) {
     await t.test(name, async (t) => {
@@ -480,4 +480,53 @@ test('旧实例退出继承会话后独立登录仍可用，撤销原账号后�
   assert.equal((api as QuarkApi).credentialStatus().configured, true)
   await run(cloud, 'cloud logout', ['quark'])
   assert.equal((api as QuarkApi).credentialStatus().configured, false)
+})
+
+test('VR 玩家查询及确认操作只使用预览参数，资料并发修改时不覆盖',async t=>{
+  const {dir,services,load}=isolated(t)
+  writeFileSync(join(dir,'vr-session.json'),JSON.stringify({cookie:'auth=test',userId:'usr_me'}))
+  let preview:unknown
+  services.confirm!.prepare=(_:string,action:string,_params:unknown,p:unknown)=>{preview=p;return {action,preview}}
+  services.confirm!.consume=()=>({preview})
+  services.confirm!.clearPending=()=>{}
+  services.audit!.audited=(_:unknown,f:()=>unknown)=>f()
+  const writes:{path:string;body:unknown}[]=[]
+  const me={id:'usr_me',bio:'original',bioLinks:['https://example.org']}
+  services.http!.httpRequest=async(url:string,o:{method:string;body:string;retries:number})=>{
+    const path=new URL(url).pathname.replace('/api/1','')
+    if(o.method!=='GET') {
+      assert.equal(o.retries,0)
+      const body=JSON.parse(o.body)
+      writes.push({path,body})
+      if(path==='/users/usr_me') Object.assign(me,body)
+      return Response.json({instanceId:'42~region(jp)'})
+    }
+    if(path==='/auth/user') return Response.json(me)
+    if(path==='/users') return Response.json([{id:'usr_a',displayName:'A'},{id:'usr_b',displayName:'A'}])
+    if(path==='/users/usr_a') return Response.json({...me,id:'usr_a',email:'not-public'})
+    throw Error('unexpected URL')
+  }
+  const {domain}=await load('vr')
+  const call=(name:string,args:string[]=[],values:CommandContext['values']={})=>run(domain,'vr '+name,args,values)
+  assert.equal(((await call('users search',['A'])).data as {users:unknown[]}).users.length,2)
+  assert.equal('email' in ((await call('user',['usr_a'])).data as object),false)
+  const link=((await call('instance link',['wrld_a:5~region(jp)'])).data as {url:string}).url
+  assert.equal(new URL(link).searchParams.get('instanceId'),'5~region(jp)')
+  await assert.rejects(call('instance create',['wrld_a'],{type:'public','invite-plus':true}))
+  await call('instance create',['wrld_a'])
+  assert.equal(writes.length,0)
+  await call('instance create',['wrld_a'],{confirm:'test'})
+  assert.deepEqual(writes[0],{path:'/instances',body:{worldId:'wrld_a',type:'private',region:'jp',ownerId:'usr_me',canRequestInvite:false}})
+  await call('invites request',['usr_a'])
+  await call('invites request',['usr_a'],{confirm:'test'})
+  assert.equal(writes[1]!.path,'/requestInvite/usr_a')
+  await assert.rejects(call('profile edit',[],{links:'["javascript:void(0)"]'}))
+  await call('profile edit',[],{bio:'updated'})
+  me.bio='manual'
+  await assert.rejects(call('profile edit',[],{confirm:'test'}))
+  assert.equal(writes.length,2)
+  await call('profile edit',[],{bio:'updated'})
+  await call('profile edit',[],{confirm:'test'})
+  assert.deepEqual(writes[2]!.body,{bio:'updated'})
+  assert.deepEqual(me.bioLinks,['https://example.org'])
 })

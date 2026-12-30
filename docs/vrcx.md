@@ -17,13 +17,13 @@
 
 ## 安装与撤销
 
-需要 Astra 2.3+、Node.js 24+ 和连接 Sakura 同步库的 PostgreSQL。用本机文件身份的所有者预览安装计划。
+v1.0 需要 Astra 2.3+，v1.1 需要带 SDK 1.5 的新版 Astra（已发布的 2.4.0 不含此 SDK）、Node.js 24+ 和连接 Sakura 同步库的 PostgreSQL。用本机文件身份的所有者预览安装计划。
 
 ```sh
 astra plugin install vrcx --dry-run
 ```
 
-核对来源、包摘要、`needsApproval` 中的两张表和四条新增命令。只在接受全部权限时用本次的 `data.planDigest` 替换下方占位符。计划失效后重新预览。
+核对来源、包摘要、`needsApproval` 中的两张表和插件命令清单。只在接受全部权限时用本次的 `data.planDigest` 替换下方占位符。计划失效后重新预览。
 
 ```sh
 astra plugin install vrcx --accept-plan <planDigest>
@@ -50,4 +50,19 @@ astra vrcx freshness --owner usr_xxx
 - `session` 从最近 500 次世界访问中合并连续游玩。默认间隔上限为 5 分钟。`elapsedMs` 计算首尾跨度，`inWorldMs` 只累加去重后的停留时间。记录缺少时长或窗口可能截断时返回 `incomplete`。
 - `visits` 展示进入时间、世界名称和根据时长推算的离开时间。`friend` 按昵称或好友 ID 查上下线事件，遇到重名需改用好友 ID。两条命令的 `--limit` 范围为 1 至 100。
 - `freshness` 显示已记录的最新事件时间和条数，不能证明采集器现在在线。
-- 输出时间统一使用 UTC+8。四条命令都支持 `--owner usr_xxx`。匹配多个账号时需要明确指定。`no_matching_records` 表示没有匹配的已同步记录，无法据此推断某人是否上线。
+- 输出时间统一使用 UTC+8。所有查询都支持 `--owner usr_xxx`。匹配多个账号时需要明确指定。`no_matching_records` 表示没有匹配的已同步记录，无法据此推断某人是否上线。
+
+## 月报和好友同场排行
+
+```sh
+astra vrcx monthly 2026-12 --limit 10
+astra vrcx social 2026-12 --sort time
+astra vrcx social 2026-12 --sort encounters
+astra vrcx social 2026-12 --sort days
+```
+
+省略月份时使用 UTC+8 当月。按同步库 revision 每页读取 1000 行，只统计与当月重叠的部分。查询过程中若有同步写入，各页可能看到不同快照。
+
+- 月报按进入时间和停留毫秒数重建访问。同一时间段的总时长只算一次。地图按世界 ID 汇总，按去重时长排序。按 0 到 23 点返回停留毫秒和推算的会话开始次数，按周日到周六返回停留毫秒。间隔超过 5 分钟算新会话。
+- 好友排行按当前好友名单筛选，历史月份也一样。从 OnPlayerLeft 的离开时间减去同场时长，同一个人的重叠区间合并后算一次相遇。按同场时长、相遇次数或共同天数排名。只反映同场记录，不衡量真实关系或语音互动。
+- 未知时长单列，缺少离开事件可能低估结果。没有匹配记录或没有已同步的好友名单时会明确给出状态。

@@ -1,0 +1,19 @@
+# VRChat 玩家、实例和资料
+
+以下命令从 vr 2.1 开始提供。先用 `astra vr doctor` 核对登录会话。按昵称搜索只返回候选，查看资料和发请求使用准确的用户 ID。
+
+```sh
+astra vr users search "昵称" --limit 10
+astra vr user usr_xxx
+astra vr instance create wrld_xxx --type friends --region jp
+astra vr instance link 'wrld_xxx:12345~region(jp)'
+astra vr invites request usr_xxx
+astra vr profile edit --bio "新的简介"
+astra vr profile edit --links '["https://example.org"]'
+```
+
+建房、请求加入和编辑资料先展示预览。核对目标和当前账号后，确认时在原命令追加 `--confirm <token>`。确认绑定预览，切换账号需重新预览。
+
+- 房间默认日本区 private。支持 jp、us、use、eu 和 private、friends、hidden、public。private 可加 `--invite-plus`。建房会返回启动链接。已有完整实例地址可直接生成链接，若有短名可传 `--short-name`。私有房间仍需访问资格，请只向预期接收者分享。
+- 请求加入会向指定用户发出邀请请求，能否进入取决于对方回应。
+- 编辑仅修改指定字段。`--links` 会替换整个链接列表，传 `[]` 清空。预览后目标字段变化会停止写入。写入后检查 `verified`，若回读失败请先查询当前资料。

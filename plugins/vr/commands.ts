@@ -14,6 +14,9 @@ import {
   readPending as readTwoFactorPending, submitTwoFactor,
 } from './auth.ts'
 
+import { id, launch, linkCommand, profile, profilePatch, room, type Profile } from './people.ts'
+import { getJson, request } from './api.ts'
+
 const PURPOSE = 'vr'
 
 /** 把预览对象压成一句人能读的话，给审计用。 */
@@ -792,7 +795,101 @@ const groupLeaveCmd = writeCommand({
   },
 })
 
+function signedIn() {
+  const session = loadSession()
+  if (!session?.userId) throw new AstraError('VRCHAT_NOT_LOGGED_IN','需要登录 VRChat', {exitCode:3})
+  return session
+}
+
+const usersSearch: Command = {
+  name: 'vr users search', summary: '搜索玩家昵称，返回候选及用户 ID',
+  usage: 'astra vr users search <昵称> [--limit 20]', minArgs:1, maxArgs:1,
+  options: {limit:{type:'string',description:'1..100'}},
+  async run({positionals,values,signal}) {
+    const search = positionals[0]!.trim()
+    if (!search) throw invalidInput('请输入昵称')
+    const rows = await getJson<Profile[]>('/users', {cookie:signedIn().cookie, signal,
+      query:{search, n:intOf(values.limit,20,1,100,'limit')}})
+    return {data:{users:rows.map(({id,displayName,isFriend})=>({id,displayName,isFriend}))}}
+  },
+}
+const userInfo: Command = {
+  name:'vr user', summary:'查看指定用户的可见资料、简介和个人链接',
+  usage:'astra vr user <usr_xxx>', minArgs:1, maxArgs:1,
+  async run({positionals,signal}) {
+    return {data:profile(await getJson<Profile>('/users/'+id(positionals[0]!,'usr'),{cookie:signedIn().cookie,signal}))}
+  },
+}
+
+function previewChange(body: Record<string,unknown>) {
+  const preview = {account:signedIn().userId, ...body}
+  return {params:preview,preview,instruction:'请核对账号、目标和变更内容，确认后在原命令追加 --confirm <token>。'}
+}
+function confirmed(p:Record<string,unknown>) {
+  const session = signedIn()
+  if (session.userId !== p.account) throw invalidInput('账号已切换，请重新预览')
+  return session.cookie
+}
+const createRoom = writeCommand({
+  name:'vr instance create', action:'instance.create', summary:'创建实例并返回启动链接（需要确认）',
+  usage:'astra vr instance create <wrld_xxx> [--type private|friends|hidden|public] [--invite-plus] [--region jp|us|use|eu] [--confirm <token>]',
+  minArgs:1,maxArgs:1,options:{
+    type:{type:'string',description:'默认 private，hidden 为好友的好友'},
+    region:{type:'string',description:'默认 jp'}, 'invite-plus':{type:'boolean',description:'允许邀请请求'},
+  },
+  async prepare({positionals,values}) {
+    return previewChange({room:room(positionals[0]!,signedIn().userId!,values)})
+  },
+  toExecute:p=>p,
+  async execute(p,signal) {
+    const body = p.room as Record<string,unknown>
+    const {data} = await request<{id?:string;instanceId?:string;shortName?:string}>('POST','/instances',
+      {cookie:confirmed(p),body,signal,retries:0})
+    const instance = data?.instanceId || data?.id
+    const location = instance ? (instance.includes(':') ? instance : body.worldId+':'+instance) : null
+    return {ok:true,detail:{location,url:location ? launch(location,data?.shortName) : null}}
+  },
+})
+const requestJoin = writeCommand({
+  name:'vr invites request', action:'invites.request', summary:'请求加入指定玩家的房间（需要确认）',
+  usage:'astra vr invites request <usr_xxx> [--confirm <token>]',minArgs:1,maxArgs:1,
+  async prepare({positionals}) {
+    const userId = id(positionals[0]!,'usr')
+    if(userId === signedIn().userId) throw invalidInput('不能请求加入自己')
+    return previewChange({userId})
+  },
+  toExecute:p=>p,
+  async execute(p,signal) {
+    await request('POST','/requestInvite/'+p.userId,{cookie:confirmed(p),signal,body:{platform:'standalonewindows'},retries:0})
+    return {ok:true,detail:{requested:p.userId}}
+  },
+})
+const editProfile = writeCommand({
+  name:'vr profile edit', action:'profile.edit',summary:'部分更新自己的简介或替换个人链接（需要确认）',
+  usage:'astra vr profile edit [--bio 文字] [--links JSON数组] [--confirm <token>]',minArgs:0,maxArgs:0,
+  options:{bio:{type:'string',description:'空字符串清空简介'},links:{type:'string',description:'完整链接数组，[] 清空'}},
+  async prepare({values,signal}) {
+    const patch=profilePatch(values)
+    const me=await currentUser(signal)
+    if (me.id!==signedIn().userId) throw invalidInput('登录账号不一致')
+    return previewChange({userId:me.id, before:Object.fromEntries(Object.keys(patch).map(k=>[k,me[k]??null])),patch})
+  },
+  toExecute:p=>p,
+  async execute(p,signal) {
+    const cookie=confirmed(p)
+    const me=await currentUser(signal)
+    if(me.id!==p.userId || Object.entries(p.before as Record<string,unknown>).some(([k,v])=>JSON.stringify(me[k]??null)!==JSON.stringify(v)))
+      throw invalidInput('资料已变化，请重新预览')
+    const body=p.patch as Record<string,unknown>
+    await request('PUT','/users/'+me.id,{cookie,signal,body,retries:0})
+    const after=await currentUser(signal)
+    const verified=after.id===me.id && Object.keys(body).every(k=>JSON.stringify(after[k])===JSON.stringify(body[k]))
+    return {ok:verified,detail:{updatedFields:Object.keys(body),verified}}
+  },
+})
+
 export const vrCommands: Command[] = [
+  usersSearch, userInfo, linkCommand, createRoom, requestJoin, editProfile,
   loginCmd, accountCmd, logoutCmd, doctorCmd,
   friendsCmd, friendRequestCmd, friendRemoveCmd,
   notificationsCmd, notifyReadCmd,

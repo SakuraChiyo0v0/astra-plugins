@@ -16,6 +16,8 @@
 
 可单独安装的 [B 站音乐收藏同步](docs/bili-music-sync.md)，需要 Astra 2.2 和 SDK 1.3。现有预设不自动启用此功能。
 
+开发版新增 [VRChat 玩家、房间与资料命令](docs/vr.md) 和 [VRCX 月报与好友排行](docs/vrcx.md)。月报和好友排行需要带 SDK 1.5 的配套主仓构建。
+
 ## 快速开始
 
 想查 B 站视频的分 P 和画质？在已初始化的 Astra 2.x 实例上，用本机所有者身份先看安装计划。只使用插件时无需克隆仓库。
@@ -87,7 +89,7 @@ astra plugin install --preset video --dry-run
 
 ## VRCX-Sakura
 
-在连接 Sakura 同步库的 Astra 2.3+ 实例上运行 `astra plugin install vrcx --dry-run`，核对并批准两张表的读取权限后，用 `astra vrcx session` 查看最近一段游玩时长。详见[独立插件的安装与四条查询](docs/vrcx.md)。`vr` 2.0 已移除这些查询。
+在连接 Sakura 同步库的 Astra 2.3+ 实例上运行 `astra plugin install vrcx --dry-run`，核对并批准两张表的读取权限后，用 `astra vrcx session` 查看最近一段游玩时长。详见[独立插件的安装与历史查询](docs/vrcx.md)。`vr` 2.0 已移除这些查询。
 
 ## 使用与更新
 

@@ -1,5 +1,7 @@
 import { definePlugin, type DatabaseField, type DatabaseQuery, type PluginCommand, type PluginContext } from '../../sdk/index.ts'
 
+import { report } from './reports.ts'
+
 const WINDOW = 500
 const suffix = '_feed_online_offline'
 const source = {
@@ -144,6 +146,7 @@ function command(mode: Mode, summary: string): PluginCommand {
 }
 
 export default definePlugin([
+  report(false), report(true),
   command('session', 'VRCX-Sakura 最近一段游玩跨度和去重停留时长（毫秒）'),
   command('visits', 'VRCX-Sakura 最近访问的世界及推算离开时间'),
   command('friend', 'VRCX-Sakura 指定好友的上下线记录'),

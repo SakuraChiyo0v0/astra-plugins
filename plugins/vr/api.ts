@@ -20,6 +20,7 @@ export const USER_AGENT = 'astra-cli/0.6 (https://github.com/SakuraChiyo0v0)'
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 export interface ApiOptions {
+  retries?: number
   query?: Record<string, string | number | boolean | undefined>
   body?: Record<string, unknown>
   /** 会话 cookie，形如 `auth=xxxx`。登录接口自己带 Basic。 */
@@ -64,7 +65,7 @@ export async function request<T = unknown>(method: Method, path: string, options
   }
   if (options.cookie) headers.cookie = options.cookie
   if (options.basic) headers.authorization = options.basic
-  const init: Parameters<typeof httpRequest>[1] = { method, headers, timeoutMs: options.timeoutMs ?? 20_000, retries: 1 }
+  const init: Parameters<typeof httpRequest>[1] = { method, headers, timeoutMs: options.timeoutMs ?? 20_000, retries: options.retries ?? 1 }
   if (options.body !== undefined) {
     headers['content-type'] = 'application/json'
     init.body = JSON.stringify(options.body)

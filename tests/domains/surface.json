@@ -105,9 +105,9 @@
     "sha256": "aa12445301edab855174c8b8d323990d14ae3b89c4d73a8c9866b52ba5bb3bfc"
   },
   "vr": {
-    "commands": 32,
+    "commands": 38,
     "hidden": 0,
-    "sha256": "84ee47fb82e1483802eff44b43307b3ddb2749d01c10d0421bb9cbd726459a7d"
+    "sha256": "3dac5e1e81ddeacdf33b677ca8efe9dd90e7516406aafdc7c374b5fd897bf3b3"
   },
   "weather": {
     "commands": 1,

@@ -25,7 +25,7 @@ test('vrcx 包无 vr 依赖，未注入数据库服务时拒绝运行',async()=>
   const pkg = await compile('vrcx')
   assert.deepEqual(pkg.ref.dependencies,{})
   assert.deepEqual(pkg.ref.capabilities,[])
-  assert.deepEqual(plugin.descriptors.map(c=>c.path[0]),['session','visits','friend','freshness'])
+  assert.deepEqual(plugin.descriptors.map(c=>c.path[0]),['monthly','social','session','visits','friend','freshness'])
   await assert.rejects(invoke(plugin,'session'),{code:'FORBIDDEN'})
 })
 
@@ -59,4 +59,44 @@ test('禁止混合账号或同名好友，输入错误不查询，统计区分�
   for (const [name, values] of Object.entries({visits:{limit:'101'},session:{gap:'-1'},freshness:{owner:'other'}})) {
     await assert.rejects(run(name,[],{values},()=>assert.fail('不应发出请求')),{code:'INVALID_INPUT'})
   }
+})
+
+import {period,monthly,social} from '../plugins/vrcx/reports.ts'
+
+test('按 UTC+8 截断跨月时长，重叠不重复，换图不算重新上线',()=>{
+  const p=period('2026-12')!
+  const h=3600000
+  const visit=(t:number,ms:number)=>({at:new Date(t),ms,world_id:'wrld_a',world:'A'})
+  const r=monthly([visit(p.start-h,2*h),visit(p.start,h),visit(p.start+h,h),visit(p.end-h,2*h),visit(p.start,0)],p,10)
+  assert.equal(r.inWorldMs,3*h)
+  assert.equal(r.activeDays,2)
+  assert.equal(r.topWorlds[0]!.ms,3*h)
+  assert.equal(r.unknownDurations,1)
+  assert.equal(r.onlineMsByHour[23],h)
+  assert.equal(r.startsByHour.reduce((a,b)=>a+b),1)
+  assert.equal(period('2026-13'),null)
+})
+test('好友同场以离开时间逆推，剔除本人和陌生人，合并重叠记录',()=>{
+  const p=period('2026-12')!
+  const leave=(subject:string,end:number,ms:number)=>({at:new Date(p.start+end),subject,ms})
+  const r=social([leave('a',100,200),leave('a',150,100),leave('a',400,100),leave('b',900,900),
+    leave('me',500,300),leave('stranger',500,500)],['a','b','me'].map(subject=>({subject})),p,'me','encounters',10)
+  assert.equal(r.matchedFriends,2)
+  assert.deepEqual(r.ranking[0],{userId:'a',name:'a',sharedMs:250,sharedDays:1,encounters:2})
+})
+test('月度统计读取第二页，使用精确 revision 游标和账号过滤',async()=>{
+  let count=0
+  const row={at:new Date('2026-12-01T00:00:00Z'),revision:'9007199254740993',ms:1000,world_id:'wrld_a'}
+  const r=await invoke(plugin,'monthly',{positionals:['2026-12'],values:{owner:'usr_a'},services:{
+    http:{async getJson(){throw Error()}},database:{async read([q]){
+      assert.ok(q!.where!.some(f=>f.op==='eq'&&f.value==='usr_a'))
+      if(count++) {
+        assert.ok(q!.where!.some(f=>f.op==='beforeInteger'&&f.value===row.revision))
+        return {checkedAt:at,results:[[{...row,world_id:'wrld_b'}]]}
+      }
+      return {checkedAt:at,results:[Array(1000).fill(row)]}
+    }}
+  }})
+  assert.equal((r.data as {worldCount:number}).worldCount,2)
+  assert.equal(count,2)
 })
