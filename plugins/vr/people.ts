@@ -2,8 +2,12 @@ import { invalidInput } from '../../domain-sdk/host/errors.js'
 import type { Command } from '../../domain-sdk/host/command.js'
 import { toUser } from './data.ts'
 
+// 旧账号的短 ID 区分大小写，不做 trim 或大小写转换。
+export const isShortUserId = (value: string) => /^[A-Za-z0-9]{10}$/.test(value)
+
 export function id(value: string, prefix: 'usr' | 'wrld') {
-  if (!new RegExp('^' + prefix + '_[a-zA-Z0-9][a-zA-Z0-9-]*$').test(value)) throw invalidInput('需要 ' + prefix + '_ 开头的有效 ID')
+  if (prefix === 'usr' && isShortUserId(value)) return value
+  if (!new RegExp('^' + prefix + '_[a-zA-Z0-9][a-zA-Z0-9-]*$').test(value)) throw invalidInput(prefix === 'usr' ? '需要 usr_ 开头的用户 ID 或 10 位字母数字短 ID' : '需要 wrld_ 开头的有效 ID')
   return value
 }
 

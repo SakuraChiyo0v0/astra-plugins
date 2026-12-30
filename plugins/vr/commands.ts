@@ -14,7 +14,7 @@ import {
   readPending as readTwoFactorPending, submitTwoFactor,
 } from './auth.ts'
 
-import { id, launch, linkCommand, profile, profilePatch, room, type Profile } from './people.ts'
+import { id, isShortUserId, launch, linkCommand, profile, profilePatch, room, type Profile } from './people.ts'
 import { getJson, request } from './api.ts'
 
 const PURPOSE = 'vr'
@@ -367,13 +367,13 @@ function writeCommand(config: {
 const friendRequestCmd = writeCommand({
   name: 'vr friends request',
   summary: '给某人发好友请求（需要确认）',
-  usage: 'astra vr friends request <usr_xxx> [--confirm <token>]',
+  usage: 'astra vr friends request <用户ID> [--confirm <token>]',
   action: 'friends.request',
   minArgs: 1,
   maxArgs: 1,
   async prepare({ positionals }) {
     const userId = positionals[0]!
-    if (!/^usr_[0-9a-f-]+$/i.test(userId)) throw invalidInput(`「${userId}」不像 VRChat 用户 id`, '形如 usr_xxxxxxxx-xxxx-...；可以用 `astra vr friends` 看好友 id')
+    if (!isShortUserId(userId) && !/^usr_[0-9a-f-]+$/i.test(userId)) throw invalidInput('需要标准 VRChat 用户 ID 或 10 位字母数字短 ID')
     return { params: { userId }, preview: { userId }, instruction: '把 userId 给用户确认后执行 `astra vr friends request ' + userId + ' --confirm <token>`。' }
   },
   toExecute: (p) => ({ userId: String(p.userId) }),
@@ -385,7 +385,7 @@ const friendRequestCmd = writeCommand({
 const friendRemoveCmd = writeCommand({
   name: 'vr friends remove',
   summary: '删除好友（需要确认）',
-  usage: 'astra vr friends remove <usr_xxx> [--confirm <token>]',
+  usage: 'astra vr friends remove <用户ID> [--confirm <token>]',
   action: 'friends.remove',
   minArgs: 1,
   maxArgs: 1,
@@ -465,12 +465,13 @@ const favoriteRemoveCmd = writeCommand({
 const inviteCmd = writeCommand({
   name: 'vr invites send',
   summary: '邀请好友来某个实例（需要确认）',
-  usage: 'astra vr invites send <usr_xxx> <wrld_xxx:instance> [--confirm <token>]',
+  usage: 'astra vr invites send <用户ID> <wrld_xxx:instance> [--confirm <token>]',
   action: 'invites.send',
   minArgs: 2,
   maxArgs: 2,
   async prepare({ positionals }) {
-    const [userId, location] = positionals as [string, string]
+    const userId = id(positionals[0]!, 'usr')
+    const location = positionals[1]!
     if (!location.startsWith('wrld_')) throw invalidInput(`「${location}」不像实例地址`, '形如 wrld_xxx:12345（可以直接用好友的 location）')
     return {
       params: { userId, location },
@@ -817,9 +818,7 @@ const userInfo: Command = {
   name:'vr user', summary:'查看指定用户的可见资料、简介和个人链接',
   usage:'astra vr user <用户ID>', minArgs:1, maxArgs:1,
   async run({positionals,signal}) {
-    // 早期账号可能使用区分大小写的短 ID，仅在只读资料查询中接受。
-    const raw = positionals[0]!
-    const userId = /^[A-Za-z0-9]{10}$/.test(raw) ? raw : id(raw, 'usr')
+    const userId = id(positionals[0]!, 'usr')
     return {data:profile(await getJson<Profile>('/users/'+userId,{cookie:signedIn().cookie,signal}))}
   },
 }
@@ -855,7 +854,7 @@ const createRoom = writeCommand({
 })
 const requestJoin = writeCommand({
   name:'vr invites request', action:'invites.request', summary:'请求加入指定玩家的房间（需要确认）',
-  usage:'astra vr invites request <usr_xxx> [--confirm <token>]',minArgs:1,maxArgs:1,
+  usage:'astra vr invites request <用户ID> [--confirm <token>]',minArgs:1,maxArgs:1,
   async prepare({positionals}) {
     const userId = id(positionals[0]!,'usr')
     if(userId === signedIn().userId) throw invalidInput('不能请求加入自己')

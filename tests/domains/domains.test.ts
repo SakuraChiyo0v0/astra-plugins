@@ -495,8 +495,8 @@ test('VR 玩家查询及确认操作只使用预览参数，资料并发修改�
   services.http!.httpRequest=async(url:string,o:{method:string;body:string;retries:number})=>{
     const path=new URL(url).pathname.replace('/api/1','')
     if(o.method!=='GET') {
-      assert.equal(o.retries,0)
-      const body=JSON.parse(o.body)
+      assert.equal(o.retries,path.startsWith('/user/') || path.startsWith('/invite/') ? 1 : 0)
+      const body=o.body ? JSON.parse(o.body) : undefined
       writes.push({path,body})
       if(path==='/users/usr_me') Object.assign(me,body)
       return Response.json({instanceId:'42~region(jp)'})
@@ -517,7 +517,12 @@ test('VR 玩家查询及确认操作只使用预览参数，资料并发修改�
   assert.equal('email' in info,false)
   for(const bad of ['123456789','12345678901','abcdef/ghi','abc?defghi','abc#defghi','abc%2Fdefg','wrld_abcde'])
     await assert.rejects(call('user',[bad]),{code:'INVALID_INPUT'})
-  await assert.rejects(call('invites request',[short]),{code:'INVALID_INPUT'})
+  for (const command of ['friends request','invites send','invites request']) {
+    for (const bad of ['123456789','12345678901','abc/defghi','abc?defghi','abc defghi'])
+      await assert.rejects(call(command,[bad,'wrld_a:5']),{code:'INVALID_INPUT'})
+  }
+  await assert.rejects(call('invites request',['usr_me']),{code:'INVALID_INPUT'})
+  await assert.rejects(call('instance link',[short+':5']),{code:'INVALID_INPUT'})
   assert.equal('email' in ((await call('user',['usr_a'])).data as object),false)
   const link=((await call('instance link',['wrld_a:5~region(jp)'])).data as {url:string}).url
   assert.equal(new URL(link).searchParams.get('instanceId'),'5~region(jp)')
@@ -538,4 +543,19 @@ test('VR 玩家查询及确认操作只使用预览参数，资料并发修改�
   await call('profile edit',[],{confirm:'test'})
   assert.deepEqual(writes[2]!.body,{bio:'updated'})
   assert.deepEqual(me.bioLinks,['https://example.org'])
+  for (const target of [short,'usr_abc']) {
+    for (const [name,args,path] of [
+      ['friends request',[target],'/user/'+target+'/friendRequest'],
+      ['invites send',[target,'wrld_a:5'],'/invite/'+target],
+      ['invites request',[target],'/requestInvite/'+target],
+    ] as const) {
+      const before: number = writes.length
+      await call(name,[...args])
+      assert.equal((preview as {userId:string}).userId,target)
+      assert.equal(writes.length,before)
+      await call(name,[...args],{confirm:'test'})
+      assert.equal(writes.length,before+1)
+      assert.equal(writes[before]!.path,path)
+    }
+  }
 })

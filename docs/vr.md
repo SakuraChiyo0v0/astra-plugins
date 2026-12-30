@@ -1,6 +1,6 @@
 # VRChat 玩家、实例和资料
 
-以下命令从 vr 2.1 开始提供。先用 `astra vr doctor` 核对登录会话。按昵称搜索后，把候选的 ID 原样传给 `vr user`。资料查询接受 `usr_` 开头的 ID 和 10 位字母数字短 ID，区分大小写。发请求仍需 `usr_` 开头的 ID。
+以下命令从 vr 2.1 开始提供。先用 `astra vr doctor` 核对登录会话。按昵称搜索后，把候选的 ID 原样传给 `vr user`。资料查询、好友申请、发送邀请和请求加入均接受 `usr_` 开头的 ID 和 10 位字母数字短 ID，区分大小写。写操作需先预览，确认时使用预览中的目标。
 
 ```sh
 astra vr users search "昵称" --limit 10
