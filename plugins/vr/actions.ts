@@ -48,9 +48,9 @@ export async function removeFriend(userId: string, signal?: AbortSignal): Promis
 
 export type FavoriteType = 'world' | 'avatar' | 'friend'
 
-/** 收藏一个世界 / 头像 / 好友。`tags` 是收藏分组名（上游的 group）。 */
-export async function addFavorite(type: FavoriteType, favoriteId: string, tags: string, signal?: AbortSignal): Promise<ActionResult> {
-  return send('POST', '/favorites', { type, favoriteId, tags }, signal)
+/** 收藏一个世界 / 头像 / 好友。上游要求 tags 是分组名数组。 */
+export async function addFavorite(type: FavoriteType, favoriteId: string, group: string, signal?: AbortSignal): Promise<ActionResult> {
+  return send('POST', '/favorites', { type, favoriteId, tags: [group] }, signal)
 }
 
 export async function removeFavorite(favoriteId: string, signal?: AbortSignal): Promise<ActionResult> {

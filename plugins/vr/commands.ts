@@ -430,14 +430,17 @@ const favoriteAddCmd = writeCommand({
       throw invalidInput(`没有叫「${groupName}」的分组`, `现有分组：${groups.map((g) => g.name).join(', ')}`)
     }
     return {
-      params: { type, favoriteId: id, tags: groupName },
+      params: { type, favoriteId: id, group: groupName },
       preview: { type, favoriteId: id, group: groupName },
       instruction: `告诉用户要把 ${id} 收藏到「${groupName}」，确认后执行 \`astra vr favorites add ${id} --type ${type} --group ${groupName} --confirm <token>\`。`,
     }
   },
-  toExecute: (p) => ({ type: String(p.type), favoriteId: String(p.favoriteId), tags: String(p.tags) }),
+  toExecute: (p) => {
+    if (typeof p.group !== 'string' || !p.group.trim()) throw invalidInput('收藏分组缺失，请重新预览')
+    return { type: String(p.type), favoriteId: String(p.favoriteId), group: p.group }
+  },
   async execute(p, signal) {
-    return actions.addFavorite(p.type as actions.FavoriteType, String(p.favoriteId), String(p.tags), signal)
+    return actions.addFavorite(p.type as actions.FavoriteType, String(p.favoriteId), String(p.group), signal)
   },
 })
 

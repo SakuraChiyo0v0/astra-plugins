@@ -559,3 +559,43 @@ test('VR 玩家查询及确认操作只使用预览参数，资料并发修改�
     }
   }
 })
+
+test('VR 收藏确认按预览分组提交单元素标签数组，缺失分组时拒绝发送',async t=>{
+  const {dir,services,load}=isolated(t)
+  writeFileSync(join(dir,'vr-session.json'),JSON.stringify({cookie:'auth=test',userId:'usr_me'}))
+  let preview:unknown
+  services.confirm!.prepare=(_:string,action:string,_params:unknown,p:unknown)=>{preview=p;return {action,preview}}
+  services.confirm!.consume=()=>({preview})
+  services.confirm!.clearPending=()=>{}
+  services.audit!.audited=(_:unknown,f:()=>unknown)=>f()
+  const writes:unknown[]=[]
+  services.http!.httpRequest=async(url:string,o:{method:string;body:string})=>{
+    const {pathname,searchParams}=new URL(url)
+    if(o.method==='GET' && pathname==='/api/1/favorite/groups') {
+      const prefix=searchParams.get('type')+'s'
+      return Response.json([{name:prefix+'1'},{name:prefix+'2',displayName:'第二组'}])
+    }
+    assert.equal(o.method,'POST')
+    assert.equal(pathname,'/api/1/favorites')
+    writes.push(JSON.parse(o.body))
+    return Response.json({})
+  }
+  const {domain}=await load('vr')
+  const add=(target:string,values:CommandContext['values'])=>run(domain,'vr favorites add',[target],values)
+  for(const [type,target] of [['world','wrld_a'],['avatar','avtr_b'],['friend','usr_c']] as const) {
+    const group=type+'s2'
+    const before:number=writes.length
+    await add(target,{type,group})
+    assert.deepEqual(preview,{type,favoriteId:target,group})
+    assert.equal(writes.length,before)
+    await add(target,{type,group:type+'s1',confirm:'test'})
+    assert.deepEqual(writes[before],{type,favoriteId:target,tags:[group]})
+  }
+  await add('wrld_a',{})
+  await add('wrld_a',{confirm:'test'})
+  assert.deepEqual(writes[3],{type:'world',favoriteId:'wrld_a',tags:['worlds1']})
+  await assert.rejects(add('wrld_a',{group:'missing'}),{code:'INVALID_INPUT'})
+  preview={type:'world',favoriteId:'wrld_a'}
+  await assert.rejects(add('wrld_a',{confirm:'test'}),{code:'INVALID_INPUT'})
+  assert.equal(writes.length,4)
+})
