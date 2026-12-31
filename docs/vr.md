@@ -23,3 +23,5 @@ astra vr profile edit --links '["https://example.org"]'
 `astra vr favorites` 和 `astra vr favorites --type world` 自动分页，合并可用的普通和 VRC+ 地图收藏。只看会员组用 `--type vrcPlusWorld`。头像和好友也会分页。分组的 `count` 按实际记录统计，`capacity` 为每组容量。
 
 添加时使用分组的 `name`，例如 `astra vr favorites add wrld_xxx --group vrcPlusWorlds2`，核对预览后再确认。管理会员分组请显式指定 `--type vrcPlusWorld`。删除分组会清空其中的收藏。
+
+使用 `astra vr favorites move <wrld_id> --group worlds2` 预览同类型地图移组，核对来源和目标后追加 `--confirm <token>`。这会取消并重新收藏，改变收藏时间和记录 ID。若回查确认收藏缺失，会尝试重新添加到原组。网络中断或进程退出时可能无法恢复，请先保留原组和世界 ID，核对后再操作。

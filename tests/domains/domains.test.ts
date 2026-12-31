@@ -106,7 +106,7 @@ test('25 个域的原生命令、接口和目录快照逐项一致', async (t) =
   assert.equal(Object.keys(expected).length, 25)
   assert.equal(
     Object.values(expected).reduce((n, v) => n + v.commands, 0),
-    306,
+    307,
   )
   for (const [name, shape] of Object.entries(expected)) {
     await t.test(name, async (t) => {
@@ -602,6 +602,33 @@ test('VR 收藏确认按预览分组提交单元素标签数组，缺失分组�
   assert.deepEqual(preview,{type:'vrcPlusWorld',favoriteId:'wrld_a',group:'vrcPlusWorlds2'})
   await add('wrld_a',{confirm:'test'})
   assert.deepEqual(writes[4],{type:'vrcPlusWorld',favoriteId:'wrld_a',tags:['vrcPlusWorlds2']})
+})
+
+test('VR 移组按确认时绑定的记录执行，预览不写入', async t => {
+  const {dir,services,load}=isolated(t)
+  writeFileSync(join(dir,'vr-session.json'),JSON.stringify({cookie:'auth=test',userId:'usr_me'}))
+  let preview:unknown
+  services.confirm!.prepare=(_:string,action:string,_params:unknown,p:unknown)=>{preview=p;return {action,preview}}
+  services.confirm!.consume=()=>({preview})
+  services.confirm!.clearPending=()=>{}
+  services.audit!.audited=(_:unknown,f:()=>unknown)=>f()
+  const writes:string[]=[]
+  let group='worlds1'
+  services.http!.httpRequest=async(url:string,o:{method:string;body:string})=>{
+    const path=new URL(url).pathname
+    if(path.endsWith('/favoritelimits')) return Response.json({maxFavoriteGroups:{world:4},maxFavoritesPerGroup:{world:100}})
+    if(path.endsWith('/favorite/groups')) return Response.json([{name:'worlds1'},{name:'worlds2'}])
+    if(o.method==='GET') return Response.json([{id:'fvrt_a',favoriteId:'wrld_a',type:'world',tags:[group]}])
+    writes.push(o.method+' '+path)
+    if(o.method==='POST') group=JSON.parse(o.body).tags[0]
+    return Response.json({})
+  }
+  const {domain}=await load('vr')
+  await run(domain,'vr favorites move',['wrld_a'],{group:'worlds2'})
+  assert.equal(writes.length,0)
+  await run(domain,'vr favorites move',['wrld_a'],{confirm:'test',group:'worlds1'})
+  assert.deepEqual(writes,['DELETE /api/1/favorites/fvrt_a','POST /api/1/favorites'])
+  assert.equal(group,'worlds2')
 })
 
 test('VR 收藏分页合并会员组，保留同一地图的不同收藏记录并核对容量', async t => {

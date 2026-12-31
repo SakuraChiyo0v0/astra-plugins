@@ -7,6 +7,7 @@ import { AstraError, invalidInput } from '../../domain-sdk/host/errors.js'
 import type { Command } from '../../domain-sdk/host/command.js'
 import { clearPending, consume, prepare, readPending } from '../../domain-sdk/host/confirm.js'
 import { audited } from '../../domain-sdk/host/audit.js'
+import { moveFavorite, planMove } from './move.ts'
 import * as api from './data.ts'
 import * as actions from './actions.ts'
 import {
@@ -446,6 +447,27 @@ const favoriteAddCmd = writeCommand({
   },
   async execute(p, signal) {
     return actions.addFavorite(p.type as actions.FavoriteType, String(p.favoriteId), String(p.group), signal)
+  },
+})
+
+const favoriteMoveCmd = writeCommand({
+  name: 'vr favorites move',
+  summary: '移动地图收藏（先取消再重新收藏，会改变收藏时间）',
+  usage: 'astra vr favorites move <wrld_id> --group <name> [--confirm <token>]',
+  minArgs: 1, maxArgs: 1, action: 'favorites.move',
+  options: { group: { type: 'string', description: '同类型目标收藏组内部名', valueName: 'name' } },
+  async prepare({ positionals, values, signal }) {
+    const plan = planMove(await api.favoriteCollection('world', signal), positionals[0]!, String(values.group))
+    return { params: plan, preview: plan, instruction: '确认后先取消再重新收藏，时间会变化，失败可能需要手动恢复。' }
+  },
+  toExecute: p => p,
+  async execute(p, signal) {
+    const plan = p as ReturnType<typeof planMove>
+    return moveFavorite(plan, {
+      read: () => api.favoriteCollection('world', signal),
+      remove: id => actions.removeFavorite(id, signal),
+      add: group => actions.addFavorite(plan.type as actions.FavoriteType, plan.world, group, signal),
+    })
   },
 })
 
@@ -904,7 +926,7 @@ export const vrCommands: Command[] = [
   notificationsCmd, notifyReadCmd,
   worldCmd, searchWorldsCmd, instanceCmd,
   groupsCmd, searchGroupsCmd,
-  avatarsCmd, favoritesCmd, favoriteAddCmd, favoriteRemoveCmd,
+  avatarsCmd, favoritesCmd, favoriteAddCmd, favoriteMoveCmd, favoriteRemoveCmd,
   economyCmd, transactionsCmd, statusCmd, inviteCmd,
   favoriteGroupCreateCmd, favoriteGroupDeleteCmd,
   avatarSelectCmd, avatarFallbackCmd,
