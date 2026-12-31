@@ -598,4 +598,64 @@ test('VR 收藏确认按预览分组提交单元素标签数组，缺失分组�
   preview={type:'world',favoriteId:'wrld_a'}
   await assert.rejects(add('wrld_a',{confirm:'test'}),{code:'INVALID_INPUT'})
   assert.equal(writes.length,4)
+  await add('wrld_a',{group:'vrcPlusWorlds2'})
+  assert.deepEqual(preview,{type:'vrcPlusWorld',favoriteId:'wrld_a',group:'vrcPlusWorlds2'})
+  await add('wrld_a',{confirm:'test'})
+  assert.deepEqual(writes[4],{type:'vrcPlusWorld',favoriteId:'wrld_a',tags:['vrcPlusWorlds2']})
+})
+
+test('VR 收藏分页合并会员组，保留同一地图的不同收藏记录并核对容量', async t => {
+  const {dir,services,load}=isolated(t)
+  writeFileSync(join(dir,'vr-session.json'),JSON.stringify({cookie:'auth=test',userId:'usr_me'}))
+  let plus=4, repeat=false, broken=false
+  const calls:string[]=[]
+  services.http!.httpRequest=async(url:string)=>{
+    const {pathname,searchParams:q}=new URL(url)
+    if(pathname.endsWith('/favoritelimits')) return Response.json({
+      maxFavoriteGroups:{world:4,vrcPlusWorld:plus,avatar:1,friend:3},
+      maxFavoritesPerGroup:{world:100,vrcPlusWorld:100,avatar:50,friend:150},
+    })
+    const type=q.get('type')!
+    const name=type+'s1'
+    if(pathname.endsWith('/favorite/groups')) return Response.json([{name},{name:type+'s2'}])
+    assert.equal(pathname,'/api/1/favorites')
+    assert.equal(q.get('n'),'100')
+    const offset=Number(q.get('offset'))
+    calls.push(type+':'+offset)
+    if (broken && offset) return Response.json({error:true})
+    const total=type==='world'?103:type==='friend'?100:25
+    const start=repeat?0:offset
+    return Response.json(Array.from({length:Math.min(100,total-start)},(_,i)=>{
+      const n=start+i
+      return {id:type+n,type,favoriteId:'object'+n,tags:[n>=100?type+'s2':name]}
+    }))
+  }
+  const {domain}=await load('vr')
+  async function read(type?:string) {
+    calls.length=0
+    return (await run(domain,'vr favorites',[],type?{type}:{})).data as {
+      total:number;groups:{type:string;count:number;capacity:number}[];favorites:{id:string}[]
+    }
+  }
+  for(const input of [undefined,'world']) {
+    const data=await read(input)
+    assert.deepEqual(calls,['world:0','world:100','vrcPlusWorld:0'])
+    assert.equal(data.total,128)
+    assert.equal(new Set(data.favorites.map(x=>x.id)).size,128)
+    assert.deepEqual(data.groups.map(g=>g.count),[100,3,25,0])
+    assert.ok(data.groups.every(g=>g.capacity===100))
+  }
+  assert.equal((await read('vrcPlusWorld')).total,25)
+  assert.deepEqual(calls,['vrcPlusWorld:0'])
+  assert.equal((await read('friend')).total,100)
+  assert.deepEqual(calls,['friend:0','friend:100'])
+  assert.equal((await read('avatar')).groups[0]!.capacity,50)
+  plus=0
+  assert.equal((await read()).total,103)
+  assert.deepEqual(calls,['world:0','world:100'])
+  await assert.rejects(read('bogus'),{code:'INVALID_INPUT'})
+  repeat=true
+  await assert.rejects(read(),{code:'VRCHAT_PAGINATION'})
+  broken=true
+  await assert.rejects(read(),{code:'VRCHAT_INVALID_RESPONSE'})
 })

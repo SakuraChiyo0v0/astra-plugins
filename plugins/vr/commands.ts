@@ -245,16 +245,20 @@ const avatarsCmd: Command = {
   },
 }
 
+function favoriteType(value: unknown): actions.FavoriteType {
+  if (value === undefined) return 'world'
+  if (value === 'world' || value === 'vrcPlusWorld' || value === 'avatar' || value === 'friend') return value
+  throw invalidInput('--type 只能是 world / vrcPlusWorld / avatar / friend')
+}
+
 const favoritesCmd: Command = {
   name: 'vr favorites',
-  summary: '收藏列表与分组',
-  usage: 'astra vr favorites [--type world|avatar|friend]',
-  options: { type: { type: 'string', description: 'world（默认）/ avatar / friend', valueName: 'type' } },
+  summary: '分页读取全部收藏与分组，world 包含 VRC+ 地图',
+  usage: 'astra vr favorites [--type world|vrcPlusWorld|avatar|friend]',
+  options: { type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' } },
   maxArgs: 0,
   async run({ values, signal }) {
-    const type = (values.type as string | undefined) ?? 'world'
-    const [list, groups] = await Promise.all([api.favorites({ type, signal }), api.favoriteGroups({ type, signal })])
-    return { data: { type, total: list.length, groups, favorites: list } }
+    return { data: await api.favoriteCollection(favoriteType(values.type), signal) }
   },
 }
 
@@ -410,18 +414,19 @@ const friendRemoveCmd = writeCommand({
 const favoriteAddCmd = writeCommand({
   name: 'vr favorites add',
   summary: '收藏世界 / 头像 / 好友（需要确认）',
-  usage: 'astra vr favorites add <id> [--type world|avatar|friend] [--group <分组名>] [--confirm <token>]',
+  usage: 'astra vr favorites add <id> [--type world|vrcPlusWorld|avatar|friend] [--group <分组名>] [--confirm <token>]',
   action: 'favorites.add',
   minArgs: 1,
   maxArgs: 1,
   options: {
-    type: { type: 'string', description: 'world（默认）/ avatar / friend', valueName: 'type' },
+    type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' },
     group: { type: 'string', description: '收藏分组名，默认 VRChat 的第一个分组', valueName: 'name' },
   },
   async prepare({ positionals, values, signal }) {
     const id = positionals[0]!
-    const type = ((values.type as string | undefined) ?? 'world') as actions.FavoriteType
-    if (!['world', 'avatar', 'friend'].includes(type)) throw invalidInput('--type 只能是 world / avatar / friend')
+    const requested = favoriteType(values.type)
+    const type = requested === 'world' && typeof values.group === 'string' && /^vrcPlusWorlds[0-9]+$/.test(values.group)
+      ? 'vrcPlusWorld' : requested
     // 分组名必须是账号里真实存在的，否则上游会拒
     const groups = await api.favoriteGroups({ type, signal })
     const groupName = (values.group as string | undefined) ?? groups[0]?.name
@@ -542,18 +547,17 @@ const notifyReadCmd = writeCommand({
 const favoriteGroupCreateCmd = writeCommand({
   name: 'vr favorites groups create',
   summary: '创建收藏分组（需要确认）',
-  usage: 'astra vr favorites groups create <分组名> [--type world|avatar|friend] [--private] [--confirm <token>]',
+  usage: 'astra vr favorites groups create <分组名> [--type world|vrcPlusWorld|avatar|friend] [--private] [--confirm <token>]',
   action: 'favorites.groups.create',
   minArgs: 1,
   maxArgs: 1,
   options: {
-    type: { type: 'string', description: 'world（默认）/ avatar / friend', valueName: 'type' },
+    type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' },
     private: { type: 'boolean', description: '只有自己可见' },
   },
   async prepare({ positionals, values, signal }) {
     const name = positionals[0]!
-    const type = ((values.type as string | undefined) ?? 'world') as actions.FavoriteType
-    if (!['world', 'avatar', 'friend'].includes(type)) throw invalidInput('--type 只能是 world / avatar / friend')
+    const type = favoriteType(values.type)
     // 同名分组已存在就不必再建
     const groups = await api.favoriteGroups({ type, signal })
     if (groups.some((g) => g.name === name)) {
@@ -575,16 +579,16 @@ const favoriteGroupCreateCmd = writeCommand({
 const favoriteGroupDeleteCmd = writeCommand({
   name: 'vr favorites groups delete',
   summary: '删除收藏分组（需要确认；分组里的收藏会一起没）',
-  usage: 'astra vr favorites groups delete <分组名> [--type world|avatar|friend] [--confirm <token>]',
+  usage: 'astra vr favorites groups delete <分组名> [--type world|vrcPlusWorld|avatar|friend] [--confirm <token>]',
   action: 'favorites.groups.delete',
   minArgs: 1,
   maxArgs: 1,
-  options: { type: { type: 'string', description: 'world（默认）/ avatar / friend', valueName: 'type' } },
+  options: { type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' } },
   async prepare({ positionals, values, signal }) {
     const name = positionals[0]!
-    const type = ((values.type as string | undefined) ?? 'world') as actions.FavoriteType
-    const groups = await api.favoriteGroups({ type, signal })
-    const target = groups.find((g) => g.name === name)
+    const type = favoriteType(values.type)
+    const { groups } = await api.favoriteCollection(type, signal)
+    const target = groups.find((g) => g.type === type && g.name === name)
     if (!target) throw new AstraError('GROUP_NOT_FOUND', `没有叫「${name}」的 ${type} 分组`, { exitCode: 4, hint: `现有分组：${groups.map((g) => g.name).join(', ') || '（无）'}` })
     return {
       params: { type, name },

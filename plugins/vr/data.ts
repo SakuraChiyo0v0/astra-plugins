@@ -257,24 +257,56 @@ interface RawFavorite {
   tags?: string[]
 }
 
-export async function favorites(options: { type?: string; signal?: AbortSignal } = {}): Promise<VrFavorite[]> {
-  const session = needSession()
-  const raw = await getJson<RawFavorite[]>('/favorites', {
-    cookie: cookieOf(session),
-    query: { type: options.type ?? 'world' },
-    ...(options.signal ? { signal: options.signal } : {}),
-  })
-  return (Array.isArray(raw) ? raw : []).map((f) => ({ id: f.id ?? '', type: f.type ?? '', favoriteId: f.favoriteId ?? '', tags: Array.isArray(f.tags) ? f.tags : [] }))
+export async function favorites(options: { type: string; signal?: AbortSignal }): Promise<VrFavorite[]> {
+  const cookie = cookieOf(needSession())
+  const seen = new Map<string, VrFavorite>()
+  const n = 100
+  for (let offset = 0; offset < 10000; offset += n) {
+    const page = await getJson<RawFavorite[]>('/favorites', {
+      cookie, query: { type: options.type, n, offset },
+      ...(options.signal ? { signal: options.signal } : {}),
+    })
+    if (!Array.isArray(page)) throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏列表格式异常')
+    const before = seen.size
+    for (const f of page) {
+      if (!f?.id || !f.favoriteId || f.type !== options.type || !Array.isArray(f.tags))
+        throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏记录缺少标识、分组或类型不匹配')
+      seen.set(f.id, { id: f.id, type: f.type, favoriteId: f.favoriteId, tags: f.tags })
+    }
+    if (page.length < n) return [...seen.values()]
+    if (seen.size === before) break
+  }
+  throw new AstraError('VRCHAT_PAGINATION', '收藏分页重复或超出范围，请重新查询')
 }
 
-export async function favoriteGroups(options: { type?: string; signal?: AbortSignal } = {}): Promise<{ name: string; displayName: string; count: number; capacity: number }[]> {
-  const session = needSession()
-  const raw = await getJson<{ name?: string; displayName?: string; count?: number; capacity?: number }[]>('/favorite/groups', {
-    cookie: cookieOf(session),
-    query: { type: options.type ?? 'world' },
+export async function favoriteGroups(options: { type: string; signal?: AbortSignal }) {
+  const raw = await getJson<{ name: string; displayName?: string }[]>('/favorite/groups', {
+    cookie: cookieOf(needSession()),
+    query: { type: options.type, n: 100 },
     ...(options.signal ? { signal: options.signal } : {}),
   })
-  return (Array.isArray(raw) ? raw : []).map((g) => ({ name: g.name ?? '', displayName: g.displayName ?? '', count: g.count ?? 0, capacity: g.capacity ?? 0 }))
+  if (!Array.isArray(raw) || raw.some(g => !g?.name))
+    throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏分组格式异常')
+  return raw.map(g => ({ type: options.type, name: g.name, displayName: g.displayName ?? '' }))
+}
+
+export async function favoriteCollection(type: string, signal?: AbortSignal) {
+  const limits = await favoriteLimits(signal)
+  const types = type === 'world' && (limits.maxFavoriteGroups?.vrcPlusWorld ?? 0) > 0
+    ? ['world', 'vrcPlusWorld'] : [type]
+  const groups = []
+  const records: VrFavorite[] = []
+  for (const kind of types) {
+    const opts = { type: kind, ...(signal ? { signal } : {}) }
+    const folders = await favoriteGroups(opts)
+    const rows = await favorites(opts)
+    records.push(...rows)
+    for (const folder of folders) {
+      groups.push({ ...folder, count: rows.filter(r => r.tags.includes(folder.name)).length,
+        capacity: limits.maxFavoritesPerGroup?.[kind] ?? null })
+    }
+  }
+  return { type, total: records.length, groups, favorites: records }
 }
 
 export interface VrGroup {
@@ -465,14 +497,20 @@ export async function transactions(options: { limit?: number; offset?: number; s
 }
 
 /** 各类型收藏的数量上限（`GET /auth/user/favoritelimits`）。三种分开给，不合并。 */
-export async function favoriteLimits(signal?: AbortSignal): Promise<{ avatar: number | null; friend: number | null; world: number | null }> {
-  const session = needSession()
-  const raw = await getJson<{ avatar?: number; friend?: number; world?: number }>('/auth/user/favoritelimits', {
-    cookie: cookieOf(session),
+export async function favoriteLimits(signal?: AbortSignal) {
+  const raw = await getJson<{
+    maxFavoriteGroups: Record<string, number>
+    maxFavoritesPerGroup: Record<string, number>
+  }>('/auth/user/favoritelimits', {
+    cookie: cookieOf(needSession()),
     ...(signal ? { signal } : {}),
   })
-  const pick = (v: unknown): number | null => (typeof v === 'number' ? v : null)
-  return { avatar: pick(raw.avatar), friend: pick(raw.friend), world: pick(raw.world) }
+  const { maxFavoriteGroups, maxFavoritesPerGroup } = raw
+  if (!Number.isSafeInteger(maxFavoriteGroups?.world) || !maxFavoritesPerGroup)
+    throw new AstraError('VRCHAT_INVALID_RESPONSE', '无法核对收藏分组额度')
+  return { avatar: maxFavoriteGroups.avatar ?? null, friend: maxFavoriteGroups.friend ?? null,
+    world: maxFavoriteGroups.world, vrcPlusWorld: maxFavoriteGroups.vrcPlusWorld ?? 0,
+    maxFavoriteGroups, maxFavoritesPerGroup }
 }
 
 async function selfId(signal?: AbortSignal): Promise<string> {

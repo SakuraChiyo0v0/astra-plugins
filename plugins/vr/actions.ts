@@ -46,7 +46,7 @@ export async function removeFriend(userId: string, signal?: AbortSignal): Promis
   return send('DELETE', '/auth/user/friends/' + encodeURIComponent(userId), undefined, signal)
 }
 
-export type FavoriteType = 'world' | 'avatar' | 'friend'
+export type FavoriteType = 'world' | 'vrcPlusWorld' | 'avatar' | 'friend'
 
 /** 收藏一个世界 / 头像 / 好友。上游要求 tags 是分组名数组。 */
 export async function addFavorite(type: FavoriteType, favoriteId: string, group: string, signal?: AbortSignal): Promise<ActionResult> {

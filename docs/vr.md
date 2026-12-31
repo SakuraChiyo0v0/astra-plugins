@@ -17,3 +17,9 @@ astra vr profile edit --links '["https://example.org"]'
 - 房间默认日本区 private。支持 jp、us、use、eu 和 private、friends、hidden、public。private 可加 `--invite-plus`。建房会返回启动链接。已有完整实例地址可直接生成链接，若有短名可传 `--short-name`。私有房间仍需访问资格，请只向预期接收者分享。
 - 请求加入会向指定用户发出邀请请求，能否进入取决于对方回应。
 - 编辑仅修改指定字段。`--links` 会替换整个链接列表，传 `[]` 清空。预览后目标字段变化会停止写入。写入后检查 `verified`，若回读失败请先查询当前资料。
+
+## 收藏分页和会员分组
+
+`astra vr favorites` 和 `astra vr favorites --type world` 自动分页，合并可用的普通和 VRC+ 地图收藏。只看会员组用 `--type vrcPlusWorld`。头像和好友也会分页。分组的 `count` 按实际记录统计，`capacity` 为每组容量。
+
+添加时使用分组的 `name`，例如 `astra vr favorites add wrld_xxx --group vrcPlusWorlds2`，核对预览后再确认。管理会员分组请显式指定 `--type vrcPlusWorld`。删除分组会清空其中的收藏。
