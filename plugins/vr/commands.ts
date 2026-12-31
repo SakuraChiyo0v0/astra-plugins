@@ -255,11 +255,17 @@ function favoriteType(value: unknown): actions.FavoriteType {
 const favoritesCmd: Command = {
   name: 'vr favorites',
   summary: '分页读取全部收藏与分组，world 包含 VRC+ 地图',
-  usage: 'astra vr favorites [--type world|vrcPlusWorld|avatar|friend]',
-  options: { type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' } },
+  usage: 'astra vr favorites [--type world|vrcPlusWorld|avatar|friend] [--count]',
+  options: {
+    type: { type: 'string', description: 'world（默认）/ vrcPlusWorld / avatar / friend', valueName: 'type' },
+    count: { type: 'boolean', description: '只返回统计，uniqueTotal 为去重对象数，total 为收藏记录数' },
+  },
   maxArgs: 0,
   async run({ values, signal }) {
-    return { data: await api.favoriteCollection(favoriteType(values.type), signal) }
+    const data = await api.favoriteCollection(favoriteType(values.type), signal)
+    if (!values.count) return { data }
+    const { type, complete, total, uniqueTotal } = data
+    return { data: { type, complete, total, uniqueTotal } }
   },
 }
 

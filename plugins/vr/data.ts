@@ -261,20 +261,24 @@ export async function favorites(options: { type: string; signal?: AbortSignal })
   const cookie = cookieOf(needSession())
   const seen = new Map<string, VrFavorite>()
   const n = 100
-  for (let offset = 0; offset < 10000; offset += n) {
+  for (let offset = 0, pages = 0; offset < 10000 && pages < 101; pages++) {
     const page = await getJson<RawFavorite[]>('/favorites', {
       cookie, query: { type: options.type, n, offset },
       ...(options.signal ? { signal: options.signal } : {}),
     })
     if (!Array.isArray(page)) throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏列表格式异常')
-    const before = seen.size
+    // 短页不一定是末页，按实际长度推进到空页。
+    if (!page.length) return [...seen.values()]
+    if (page.length > n) throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏列表超过请求页长')
     for (const f of page) {
-      if (!f?.id || !f.favoriteId || f.type !== options.type || !Array.isArray(f.tags))
+      if (typeof f?.id !== 'string' || !f.id.trim() || typeof f.favoriteId !== 'string' ||
+          !f.favoriteId.trim() || f.type !== options.type || !Array.isArray(f.tags) ||
+          !f.tags.length || f.tags.some(tag => typeof tag !== 'string' || !tag.trim()))
         throw new AstraError('VRCHAT_INVALID_RESPONSE', '收藏记录缺少标识、分组或类型不匹配')
+      if (seen.has(f.id)) throw new AstraError('VRCHAT_PAGINATION', '收藏分页重叠，请重新查询')
       seen.set(f.id, { id: f.id, type: f.type, favoriteId: f.favoriteId, tags: f.tags })
     }
-    if (page.length < n) return [...seen.values()]
-    if (seen.size === before) break
+    offset += page.length
   }
   throw new AstraError('VRCHAT_PAGINATION', '收藏分页重复或超出范围，请重新查询')
 }
@@ -292,7 +296,8 @@ export async function favoriteGroups(options: { type: string; signal?: AbortSign
 
 export async function favoriteCollection(type: string, signal?: AbortSignal) {
   const limits = await favoriteLimits(signal)
-  const types = type === 'world' && (limits.maxFavoriteGroups?.vrcPlusWorld ?? 0) > 0
+  // 未提供会员容量时仍查询会员收藏，不能据缺失字段断言为零。
+  const types = type === 'world' && limits.maxFavoriteGroups.vrcPlusWorld !== 0
     ? ['world', 'vrcPlusWorld'] : [type]
   const groups = []
   const records: VrFavorite[] = []
@@ -306,7 +311,10 @@ export async function favoriteCollection(type: string, signal?: AbortSignal) {
         capacity: limits.maxFavoritesPerGroup?.[kind] ?? null })
     }
   }
-  return { type, total: records.length, groups, favorites: records }
+  if (new Set(records.map(r => r.id)).size !== records.length)
+    throw new AstraError('VRCHAT_PAGINATION', '不同收藏类型返回了重复记录，请重新查询')
+  const uniqueTotal = new Set(records.map(r => r.favoriteId)).size
+  return { type, total: records.length, uniqueTotal, complete: true, groups, favorites: records }
 }
 
 export interface VrGroup {

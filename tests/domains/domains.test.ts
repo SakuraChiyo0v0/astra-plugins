@@ -618,7 +618,11 @@ test('VR 移组按确认时绑定的记录执行，预览不写入', async t => 
     const path=new URL(url).pathname
     if(path.endsWith('/favoritelimits')) return Response.json({maxFavoriteGroups:{world:4},maxFavoritesPerGroup:{world:100}})
     if(path.endsWith('/favorite/groups')) return Response.json([{name:'worlds1'},{name:'worlds2'}])
-    if(o.method==='GET') return Response.json([{id:'fvrt_a',favoriteId:'wrld_a',type:'world',tags:[group]}])
+    if(o.method==='GET') {
+      const q=new URL(url).searchParams
+      if(q.get('offset')!=='0'||q.get('type')!=='world') return Response.json([])
+      return Response.json([{id:'fvrt_a',favoriteId:'wrld_a',type:'world',tags:[group]}])
+    }
     writes.push(o.method+' '+path)
     if(o.method==='POST') group=JSON.parse(o.body).tags[0]
     return Response.json({})
@@ -661,28 +665,58 @@ test('VR 收藏分页合并会员组，保留同一地图的不同收藏记录�
   async function read(type?:string) {
     calls.length=0
     return (await run(domain,'vr favorites',[],type?{type}:{})).data as {
-      total:number;groups:{type:string;count:number;capacity:number}[];favorites:{id:string}[]
+      total:number;uniqueTotal:number;complete:boolean;groups:{type:string;count:number;capacity:number}[];favorites:{id:string}[]
     }
   }
   for(const input of [undefined,'world']) {
     const data=await read(input)
-    assert.deepEqual(calls,['world:0','world:100','vrcPlusWorld:0'])
+    assert.deepEqual(calls,['world:0','world:100','world:103','vrcPlusWorld:0','vrcPlusWorld:25'])
     assert.equal(data.total,128)
+    assert.equal(data.uniqueTotal,103)
+    assert.equal(data.complete,true)
     assert.equal(new Set(data.favorites.map(x=>x.id)).size,128)
     assert.deepEqual(data.groups.map(g=>g.count),[100,3,25,0])
     assert.ok(data.groups.every(g=>g.capacity===100))
   }
+  const stats=(await run(domain,'vr favorites',[],{count:true})).data
+  assert.deepEqual(stats,{type:'world',complete:true,total:128,uniqueTotal:103})
   assert.equal((await read('vrcPlusWorld')).total,25)
-  assert.deepEqual(calls,['vrcPlusWorld:0'])
+  assert.deepEqual(calls,['vrcPlusWorld:0','vrcPlusWorld:25'])
   assert.equal((await read('friend')).total,100)
   assert.deepEqual(calls,['friend:0','friend:100'])
   assert.equal((await read('avatar')).groups[0]!.capacity,50)
   plus=0
   assert.equal((await read()).total,103)
-  assert.deepEqual(calls,['world:0','world:100'])
+  assert.deepEqual(calls,['world:0','world:100','world:103'])
   await assert.rejects(read('bogus'),{code:'INVALID_INPUT'})
   repeat=true
   await assert.rejects(read(),{code:'VRCHAT_PAGINATION'})
   broken=true
   await assert.rejects(read(),{code:'VRCHAT_INVALID_RESPONSE'})
+})
+
+test('VR 世界统计核实空页和未知会员容量，短页、重复和中断不能冒充全量', async t => {
+  const {dir,services,load}=isolated(t)
+  writeFileSync(join(dir,'vr-session.json'),JSON.stringify({cookie:'auth=test',userId:'usr_me'}))
+  let mode='empty'
+  services.http!.httpRequest=async(url:string)=>{
+    const {pathname,searchParams:q}=new URL(url)
+    if(pathname.endsWith('/favoritelimits')) return Response.json({maxFavoriteGroups:{world:4},maxFavoritesPerGroup:{world:100}})
+    if(pathname.endsWith('/favorite/groups')) return Response.json([{name:'a'}])
+    const type=q.get('type')!, offset=Number(q.get('offset'))
+    if(mode==='empty'||offset>=2) return Response.json([])
+    if(mode==='failure'&&type==='vrcPlusWorld') throw Error('interrupted')
+    const id=(mode==='cross'?'same':type)+(mode==='overlap'?0:offset)
+    return Response.json([{type,id,favoriteId:mode==='invalid'&&offset?null:'wrld_'+offset,tags:['a']}])
+  }
+  const {domain}=await load('vr')
+  const count=async()=> (await run(domain,'vr favorites',[],{count:true})).data
+  assert.deepEqual(await count(),{type:'world',complete:true,total:0,uniqueTotal:0})
+  mode='short'
+  assert.deepEqual(await count(),{type:'world',complete:true,total:4,uniqueTotal:2})
+  for(mode of ['cross','overlap']) await assert.rejects(count(),{code:'VRCHAT_PAGINATION'})
+  mode='invalid'
+  await assert.rejects(count(),{code:'VRCHAT_INVALID_RESPONSE'})
+  mode='failure'
+  await assert.rejects(count())
 })
