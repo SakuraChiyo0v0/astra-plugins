@@ -101,7 +101,7 @@ jobs:
           if [[ -z "$rid" ]]; then
             gh release create "$tag" --verify-tag --draft \
               --title "Astra 2.0 插件 · $tag" \
-              --notes "每个包均可独立安装和升级。使用 Astra 2.0 的 plugin search 查看索引。离线安装请下载 index.json 及所选插件和依赖的 tar.gz，详见仓库 README。" \
+              --notes "每个包均可独立安装和升级。请先升级到 Astra CLI 2.8.3 或更高版本，再用 plugin search 查看 NAS 独立签名的索引。离线安装请下载 index.json 及所选插件和依赖的 tar.gz，详见仓库 README。" \
               "${files[@]}"
             rid=$(gh api "$base/releases?per_page=100" | jq -r --arg t "$tag" '.[]|select(.tag_name==$t)|.id')
           fi

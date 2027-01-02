@@ -55,14 +55,19 @@ export function validate(raw, old, now=Date.now()) {
   return doc
 }
 export function unpackIndex(envelope) {
-  const root = json('registry/root.json')
+  const legacy = json('registry/root.json')
+  const current = json('registry/plugin-root.json')
+  const root = envelope.keyId === current.keyId ? current : legacy
   const der = Buffer.from(root.spki,'base64')
   const key = createPublicKey({key:der,type:'spki',format:'der'})
   const buf = Buffer.from(envelope.signed,'base64')
   if (key.asymmetricKeyType!=='ed25519' || envelope.schemaVersion!==2 || root.keyId!==digest(der) ||
     envelope.keyId!==root.keyId || !verify(null,Buffer.concat([Buffer.from('astra-plugin-index/v2\n'),buf]),
       key,Buffer.from(envelope.signature,'base64'))) throw new Error('签名错误')
-  return schema.parse(JSON.parse(buf))
+  const doc = schema.parse(JSON.parse(buf))
+  const first = doc.channel === 'stable' ? 15 : 3
+  if (root !== (doc.sequence >= first ? current : legacy)) throw new Error('该签发者不能签署此批次')
+  return doc
 }
 
 async function main() {
