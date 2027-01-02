@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "storage",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "kind": "native",
   "apiVersion": 1,
-  "requires": { "astra": ">=2.8.1 <3", "node": ">=24" },
+  "requires": { "astra": ">=2.8.5 <3", "node": ">=24" },
   "entry": "dist/index.mjs",
   "commands": "commands.json",
   "capabilities": [],
