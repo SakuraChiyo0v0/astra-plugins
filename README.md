@@ -12,9 +12,11 @@
 
 # Astra Plugins
 
-[Astra CLI](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。当前签名索引提供 **29 个业务插件、1 个共享库、350 条公开命令**。每个包独立发版，可以单独安装、停用、升级和回退。
+[Astra CLI](https://github.com/SakuraChiyo0v0/astra-cli) 的官方插件仓。本仓源码提供 **30 个业务插件、1 个共享库**。已签名版本和可用命令以 `astra plugin search` 为准。每个包独立发版，可以单独安装、停用、升级和回退。
 
 可单独安装的 [B 站音乐收藏同步](docs/bili-music-sync.md)，需要 Astra 2.2 和 SDK 1.3。现有预设不自动启用此功能。
+
+[storage 存储目录](plugins/storage/README.md) 是手动安装的可选插件，不进入任何预设。它为 Astra 2.8.1 及以上兼容宿主提供 4 条只读命令，需单独配置本机 PostgreSQL 目录和授权。源码入库后仍须等正式签名批次发布，才能从官方源安装。
 
 开发版新增 [VRChat 玩家、房间与资料命令](docs/vr.md) 和 [VRCX 月报与好友排行](docs/vrcx.md)。月报和好友排行需要带 SDK 1.5 的配套主仓构建。
 
