@@ -18,7 +18,7 @@
 
 可单独安装的 [B 站音乐收藏同步](docs/bili-music-sync.md)，需要 Astra 2.2 和 SDK 1.3。现有预设不自动启用此功能。
 
-[storage 存储目录](plugins/storage/README.md) 是手动安装的可选插件，不进入任何预设。它为 Astra 2.8.1 及以上兼容宿主提供 4 条只读命令，需单独配置本机 PostgreSQL 目录和授权。源码入库后仍须等正式签名批次发布，才能从官方源安装。
+[storage 存储目录](plugins/storage/README.md) 是手动安装的可选插件，不进入任何预设。从 0.1.3 起要求支持分库的 Astra 2.8.5 或更新的 2.x 宿主。4 条只读命令使用单独授权的 PostgreSQL 目录连接。需从正式签名批次安装。
 
 开发版新增 [VRChat 玩家、房间与资料命令](docs/vr.md) 和 [VRCX 月报与好友排行](docs/vrcx.md)。月报和好友排行需要带 SDK 1.5 的配套主仓构建。
 

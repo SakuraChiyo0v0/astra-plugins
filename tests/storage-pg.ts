@@ -1,8 +1,8 @@
-/** 仅在专用合成测试库运行。宿主安装与权限验证使用正式 CLI。 */
+/** 仅复测 2.8.1 + 0.1.2 历史隔离试点。新宿主验收使用正式离线签名源。 */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import pg from 'pg'
@@ -11,6 +11,13 @@ import { migrate, grantScope, importBatch, type Root } from '../plugins/storage/
 
 const [bin, index, previous] = process.argv.slice(2)
 assert.ok(bin && index)
+// Reject current release material before opening a database or creating an identity.
+const legacy = JSON.parse(readFileSync(index, 'utf8'))
+assert.equal(legacy.schemaVersion, 1)
+assert.equal(legacy.packages?.length, 1)
+assert.equal(legacy.packages[0].id, 'storage')
+assert.equal(legacy.packages[0].version, '0.1.2')
+assert.equal(legacy.packages[0].sha256, '789bca3b0a4a5c5a0235195998dc758d2dc2fd3de2550003dfd10d70e4fe64de')
 const target = localTarget('test', process.env.PGDATABASE)
 const pass = process.env.STORAGE_READER_PASSFILE
 assert.ok(pass && pass !== process.env.PGPASSFILE)
@@ -107,6 +114,7 @@ async function verifyCommands(client:pg.Client, schema:string, bin:string, index
     if (!result.ok) throw Error(result.error.code + ' ' + args[0])
     return result.data
   }
+  assert.equal(cli('--version').version, '2.8.1')
   cli('auth','owner-token')
   assert.ok((await client.query('select to_regclass($1) is not null as created', [schema + '.astra_token'])).rows[0].created)
   const install = ['plugin','install','storage']

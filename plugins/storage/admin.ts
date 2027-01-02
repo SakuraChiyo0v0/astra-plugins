@@ -1,7 +1,7 @@
 import { localTarget } from './target.ts'
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
-import { parseBatch, migrate, importBatch, grantScope, type Access } from './catalog/index.ts'
+import { parseBatch, migrate, importBatch, grantScope, grantReaderScope, type Access } from './catalog/index.ts'
 
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
 async function main() {
@@ -14,12 +14,13 @@ async function main() {
   const [first, second] = args
   if (flag !== '--target' || apply !== '--apply' || !target) throw Error()
   if (action === 'migrate' && !args.length) return connect(target, migrate)
-  if (action === 'grant' && first === target + '_read' && second && args.length === 2) {
+  if ((action === 'grant' || action === 'grant-reader') && first === target + '_read' && second && args.length === 2) {
     return connect(target, async client => {
       const reader = await client.query(
         'SELECT 1 FROM pg_roles WHERE rolname=$1 AND rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication) AND NOT pg_has_role(oid,current_user,\'MEMBER\')', [first])
       if (!reader.rowCount) throw Error()
-      return grantScope(client, first, second)
+      const grant = action === 'grant-reader' ? grantReaderScope : grantScope
+      return grant(client, first, second)
     })
   }
   if (action === 'import' && first && second && args.length === 2) {

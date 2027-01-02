@@ -43,17 +43,43 @@ export const rollback = (db:Client, confirmation:string) => transaction(db,async
     : 'ALTER SCHEMA storage RENAME TO storage_archive_v2')
 },'archive')
 
-export const grantScope = (db:Client,role:string,scope:string) => transaction(db,async()=>{
+export const grantScope = (db:Client,role:string,scope:string) => grantAudience(db,role,scope,'general')
+export const grantReaderScope = (db:Client,role:string,scope:string) => grantAudience(db,role,scope,'reader')
+
+const grantAudience = (db:Client,role:string,scope:string,profile:'general'|'reader') => transaction(db,async()=>{
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role) || !scope.trim()) throw Error('invalid audience')
+  if (profile==='reader') {
+    rootSchema.shape.scope.parse(scope)
+    // Check effective rights, including PUBLIC and column-only grants, before binding.
+    const reader = await db.query(`SELECT 1 FROM pg_roles r WHERE r.rolname=$1
+      AND NOT (r.rolinherit OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
+      AND NOT EXISTS (SELECT FROM pg_auth_members WHERE r.oid IN (roleid,member))
+      AND NOT EXISTS (SELECT FROM storage.audience
+        WHERE (role_name=r.rolname AND reader<>r.oid) OR (reader=r.oid AND role_name<>r.rolname))
+      AND NOT has_any_column_privilege(r.oid,'storage.policy','SELECT')`,[role])
+    if (reader.rowCount!==1) throw Error('dedicated catalog reader required')
+  }
   const grant = await db.query(`INSERT INTO storage.audience
     SELECT oid,rolname,$2 FROM pg_roles WHERE rolname=$1 AND rolcanlogin AND NOT rolsuper
       AND NOT rolbypassrls AND rolname<>current_user
     ON CONFLICT(reader) DO UPDATE SET role_name=excluded.role_name
     WHERE storage.audience.scope=excluded.scope`,[role,scope])
   if (!grant.rowCount) throw Error('unsafe or conflicting audience')
+  const extra = profile==='general' ? ',storage.policy' : ''
   await db.query(`GRANT USAGE ON SCHEMA storage TO "${role}";
     GRANT EXECUTE ON FUNCTION storage.allowed_scope() TO "${role}";
-    GRANT SELECT ON storage.search,storage.locations,storage.coverage,storage.policy TO "${role}"`)
+    GRANT SELECT ON storage.search,storage.locations,storage.coverage${extra} TO "${role}"`)
+  if (profile==='reader') {
+    const result = await db.query(`SELECT 1 FROM pg_roles r JOIN storage.audience a
+      ON a.reader=r.oid AND a.role_name=r.rolname WHERE r.rolname=$1 AND a.scope=$2
+      AND has_schema_privilege(r.oid,'storage','USAGE')
+      AND has_function_privilege(r.oid,'storage.allowed_scope()','EXECUTE')
+      AND has_table_privilege(r.oid,'storage.search','SELECT')
+      AND has_table_privilege(r.oid,'storage.locations','SELECT')
+      AND has_table_privilege(r.oid,'storage.coverage','SELECT')
+      AND NOT has_any_column_privilege(r.oid,'storage.policy','SELECT')`,[role,scope])
+    if (result.rowCount!==1) throw Error('catalog reader grant mismatch')
+  }
   return {granted:true}
 })
 

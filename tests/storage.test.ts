@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { compile } from '../scripts/build.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import plugin from '../plugins/storage/plugin.ts'
@@ -63,7 +65,9 @@ test('管理入口默认拒绝写入，目标不匹配时连接前退出', async
   const { fileURLToPath } = await import('node:url')
   const script = fileURLToPath(new URL('../plugins/storage/admin.ts', import.meta.url))
   for (const args of [['migrate'], ['migrate','--apply'], ['migrate','--target','catalog','--apply'],
-    ['grant','postgres','demo','--target','demo_test','--apply']]) {
+    ['grant','postgres','demo','--target','demo_test','--apply'],
+    ['grant-reader','postgres','demo','--target','demo_test','--apply'],
+    ['grant-reader','demo_test_read','demo','--target','demo_test']]) {
     const result = spawnSync(process.execPath, [script, ...args], {
       encoding:'utf8', env:{ PGHOST:'127.0.0.1', PGPORT:'15432', STORAGE_ADMIN_TARGET:'demo_test:15432', PGUSER:'demo_test', PGDATABASE:'demo_test',
         PGPASSFILE:'unavailable', SystemRoot:process.env.SystemRoot },
@@ -104,4 +108,18 @@ test('管理和合成测试要求独立目标、显式端口及同名本机账�
   for (const patch of [{PGPORT:'15433'}, {PGUSER:'other'}, {PGHOST:'example.invalid'}, {PGOPTIONS:'x'}, {PGPASSWORD:'x'}])
     assert.throws(() => localTarget('test','demo_test',{...env,...patch}))
   assert.throws(() => localTarget('test','demo',{...env,PGUSER:'demo',PGDATABASE:'demo',STORAGE_TEST_TARGET:'demo:15432'}))
+})
+
+test('storage 归档要求支持分库的宿主，签名根升级本身不足以安装', async () => {
+  const semver = createRequire(import.meta.url)('semver')
+  const {ref, files} = await compile('storage')
+  assert.equal(ref.version, '0.1.3')
+  for (const version of ['2.8.1', '2.8.4', '2.8.5-rc.1', '3.0.0'])
+    assert.equal(semver.satisfies(version, ref.requires.astra), false)
+  assert.equal(semver.satisfies('2.8.5', ref.requires.astra), true)
+  // 0.1.3 changes only the manifest. Pin the 0.1.2 command and implementation bytes.
+  assert.deepEqual(files.slice(1), [
+    '05ffdd589ee3717ed4e8525ca6daf0f07ad397aebab533a39fb4b3c950a5f39b',
+    '7126d8b6af0e8dedc475ac3b103aadb72e885054d6c56d808d6a6105324111e4',
+  ])
 })
