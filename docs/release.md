@@ -46,7 +46,7 @@ GitHub Actions 只有标签触发的发布作业可以写入本仓内容。其�
 
 ## NAS 插件签发
 
-先升级至 Astra CLI 2.8.3 或更高版本。正式索引从 stable-15 开始、预览索引从序号 3 开始使用 `registry/plugin-root.json`，更早批次只接受 `registry/root.json`。公钥由已签名的 CLI 分发，签发者不能跨批次改写历史。既有插件的安装与使用不需要原签名设备。
+先升级至 Astra CLI 2.8.4 或更高版本。正式索引从 stable-15 开始、预览索引从序号 3 开始使用 `registry/plugin-root.json`，更早批次只接受 `registry/root.json`。公钥由已签名的 CLI 分发，签发者不能跨批次改写历史。既有插件的安装与使用不需要原签名设备。
 
 管理员在 NAS 安装已复核的 `deploy/astra-plugin-release.py` 为 `/usr/local/sbin/astra-plugin-release`，属主 root、权限 700。独立状态目录 `/var/lib/astra-plugin-release` 权限 700，文件 600。初始化时在 NAS 内存生成独立 Ed25519 密钥，以 systemd-creds 的 host+tpm2 默认 PCR 模式绑定凭据名 astra-plugins，密文存 issuer.cred，公开部分存 public.json。stable-base.json 和 preview-base.json 分别为 stable-14 与 preview-2 已验签的原始载荷，摘要固定在签发器。保留所有已签记录，禁止覆盖初始化材料。
 
