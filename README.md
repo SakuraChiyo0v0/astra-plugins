@@ -1,5 +1,7 @@
 ![Astra Plugins · astra plugin search](docs/assets/astra-plugins.svg)
 
+从 stable-15 起请先升级至 Astra CLI 2.8.4 或更高版本，再刷新插件索引。新批次使用独立 NAS 插件密钥，原有批次保留历史签名。
+
 <p align="center"><strong>给 Astra 挑一组插件，或者从一条命令写起。</strong></p>
 
 <p align="center">
